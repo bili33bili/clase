@@ -10,8 +10,9 @@ on:
 permissions:
   contents: read
 
+# Use the same group for push and PR events on the same head branch.
 concurrency:
-  group: clase-ci-${{ github.head_ref || github.ref }}
+  group: clase-ci-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
