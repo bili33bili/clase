@@ -38,3 +38,5 @@ test("penerjemah menjaga escape sequence dalam string", () => {
   const got = translateKeywords(src, d);
   assert.equal(got, src);
 });
+
+// WebGL geometry tests are in webgl.test.mjs and picked up by the CI glob.
