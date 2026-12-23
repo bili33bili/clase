@@ -44,11 +44,11 @@ cetak(4 + 8)
   <p id="dictState" class="hint">Delapan paket kosakata tersedia. Kamus khusus tersimpan di perangkat ini.</p>
  </div></section>
  <section class="panel"><div class="panelhead"><h2>Output Pratinjau</h2><button id="clearBtn">Bersihkan</button></div><pre id="console">Output akan tampil di sini.</pre><div class="content"><p class="hint warn">Pratinjau ini hanya mendukung cetak(string literal) dan ekspresi aritmetika angka sederhana. Ini bukan runtime penuh dan tidak mengeksekusi JavaScript arbitrer.</p></div></section>
- <section class="panel"><div class="panelhead"><h2>Status Fitur</h2></div><div class="content hint"><p class="ok">✓ Editor teks dan penyimpanan lokal</p><p class="ok">✓ Delapan paket kosakata + kamus JSON kustom</p><p class="ok">✓ Penerjemah token yang menjaga string/komentar</p><p class="ok">✓ Pratinjau terbatas tanpa eval / Function</p><p class="warn">○ Belum terhubung ke compiler Rust/WASM</p><p class="warn">○ Belum ada IntelliSense, debugger, multi-file, atau kolaborasi cloud</p></div></section>
+ <section class="panel"><div class="panelhead"><h2>WebGL 3D</h2><button id="gameBtn">Jalankan kubus 3D</button></div><div class="content"><canvas id="gameCanvas" style="display:block;width:100%;height:220px;border-radius:8px;background:#07101d"></canvas><p id="gameState" class="hint">Demo WebGL2 berdiri sendiri; belum menjalankan kode .cls.</p></div></section>\n <section class="panel"><div class="panelhead"><h2>Status Fitur</h2></div><div class="content hint"><p class="ok">✓ Editor teks dan penyimpanan lokal</p><p class="ok">✓ Delapan paket kosakata + kamus JSON kustom</p><p class="ok">✓ Penerjemah token yang menjaga string/komentar</p><p class="ok">✓ Pratinjau terbatas tanpa eval / Function</p><p class="warn">○ Belum terhubung ke compiler Rust/WASM</p><p class="warn">○ Belum ada IntelliSense, debugger, multi-file, atau kolaborasi cloud</p></div></section>
 </aside>
 </main><footer>Clase Web Studio · Berjalan lokal di browser · Tidak mengirim kode ke server</footer>
 <script type="module">
-import {buildDictionary,translateKeywords,validateCustomDictionary,runPreview} from "./core.js";
+import {buildDictionary,translateKeywords,validateCustomDictionary,runPreview} from "./core.js";\nimport {startCubeDemo} from "./webgl.js";
 const $=id=>document.getElementById(id);
 let vocab,custom={};
 const packs=["Indonesia","English","Jawa","Sunda","Melayu","Minang","Batak Toba","Betawi"];
@@ -66,5 +66,5 @@ $("runBtn").onclick=()=>{const r=runPreview($("editor").value);$("console").text
 $("clearBtn").onclick=()=>$("console").textContent="";
 $("newBtn").onclick=()=>{if(confirm("Buat dokumen baru? Kode saat ini akan diganti.")){$("editor").value="";$("editor").dispatchEvent(new Event("input"))}};
 $("downloadBtn").onclick=()=>{const b=new Blob([$("editor").value],{type:"text/plain"}),u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download="program.cls";a.click();URL.revokeObjectURL(u)};
-init().catch(e=>$("dictState").textContent="Gagal memuat kamus: "+e.message);
+let stopGame=null;\n$("gameBtn").onclick=()=>{try{if(stopGame){stopGame();stopGame=null;$("gameBtn").textContent="Jalankan kubus 3D";$("gameState").textContent="Demo dihentikan.";return}stopGame=startCubeDemo($("gameCanvas"));$("gameBtn").textContent="Hentikan demo";$("gameState").textContent="WebGL2 aktif · kubus berputar."; }catch(e){$("gameState").textContent="WebGL tidak tersedia: "+e.message}};\ninit().catch(e=>$("dictState").textContent="Gagal memuat kamus: "+e.message);
 </script></body></html>
