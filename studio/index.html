@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><title>Clase Web Studio</title>
+<style>
+:root{font-family:Inter,system-ui,Segoe UI,sans-serif;color:#e8edf5;background:#090d16}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 10% 0%,#15243a 0,transparent 38%),#090d16}
+header{height:62px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;border-bottom:1px solid #263449;background:#0b1220dd;position:sticky;top:0;z-index:2}
+.brand{font-weight:800;letter-spacing:.12em}.brand span{color:#66d9ef}.status{font-size:12px;color:#9fb2c9}
+main{max-width:1400px;margin:auto;padding:18px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,.8fr);gap:16px}
+.panel{background:#111b2b;border:1px solid #26364d;border-radius:13px;overflow:hidden;box-shadow:0 12px 32px #0003}
+.panelhead{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #26364d}
+h1{font-size:18px;margin:0}h2{font-size:13px;margin:0;color:#c5d4e6}
+button,select{background:#1a2a40;color:#e8edf5;border:1px solid #39516f;border-radius:8px;padding:8px 11px;font:inherit;font-size:12px}
+button{cursor:pointer}button.primary{background:#0d7189;border-color:#1398b3}button:hover{filter:brightness(1.18)}
+.toolbar{display:flex;flex-wrap:wrap;gap:7px}.editorwrap{display:grid;grid-template-columns:42px 1fr;min-height:460px}
+#nums{margin:0;padding:15px 8px;text-align:right;color:#60748f;background:#0c1421;font:13px/1.7 ui-monospace,monospace;white-space:pre;user-select:none}
+#editor{width:100%;min-height:460px;resize:vertical;border:0;outline:0;padding:15px;background:#0c1421;color:#dce9f8;font:13px/1.7 ui-monospace,SFMono-Regular,monospace;tab-size:4;white-space:pre;overflow:auto}
+.content{padding:14px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.row label{font-size:12px;color:#9fb2c9}
+#console{min-height:150px;max-height:280px;overflow:auto;margin:0;padding:14px;background:#080e18;color:#a7f3d0;font:12px/1.6 ui-monospace,monospace;white-space:pre-wrap}
+.hint{font-size:12px;line-height:1.6;color:#9fb2c9}.warn{color:#f5c76b}.ok{color:#7ee0b5}.danger{color:#ff9a9a}
+textarea#importText{width:100%;min-height:85px;background:#0c1421;color:#e8edf5;border:1px solid #31435c;border-radius:8px;padding:10px}
+footer{padding:10px 20px;color:#6f829d;text-align:center;font-size:11px}
+@media(max-width:850px){main{grid-template-columns:1fr;padding:10px}.editorwrap,#editor{min-height:390px}header{padding:0 12px}}
+</style></head>
+<body>
+<header><div class="brand">CLASE <span>STUDIO</span></div><div class="status">Browser workspace · MVP</div></header>
+<main>
+<section class="panel">
+ <div class="panelhead"><h1>Editor Kode</h1><div class="toolbar"><button id="newBtn">Baru</button><button id="downloadBtn">Unduh .cls</button><button class="primary" id="runBtn">▶ Pratinjau</button></div></div>
+ <div class="editorwrap"><pre id="nums">1</pre><textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off">// Selamat datang di Clase Web Studio
+cetak("Halo dari Clase!")
+cetak(4 + 8)
+</textarea></div>
+ <div class="panelhead"><span class="hint" id="saveState">Penyimpanan lokal aktif</span><span class="hint" id="lineState">Baris 1</span></div>
+</section>
+<aside style="display:grid;gap:16px;align-content:start">
+ <section class="panel"><div class="panelhead"><h2>Bahasa & Penerjemah</h2></div><div class="content">
+  <div class="row"><label for="language">Kosakata</label><select id="language"></select><button id="translateBtn">Terjemahkan</button></div>
+  <p class="hint">Mengubah alias kata kunci menjadi kata kunci kanonis Indonesia. Teks di dalam string dan komentar tidak disentuh.</p>
+  <div class="row"><button id="exportDict">Ekspor kamus khusus</button><button id="importDict">Impor JSON</button></div>
+  <textarea id="importText" placeholder='{"function":"fungsi","if":"jika"}'></textarea>
+  <p id="dictState" class="hint">Delapan paket kosakata tersedia. Kamus khusus tersimpan di perangkat ini.</p>
+ </div></section>
+ <section class="panel"><div class="panelhead"><h2>Output Pratinjau</h2><button id="clearBtn">Bersihkan</button></div><pre id="console">Output akan tampil di sini.</pre><div class="content"><p class="hint warn">Pratinjau ini hanya mendukung cetak(string literal) dan ekspresi aritmetika angka sederhana. Ini bukan runtime penuh dan tidak mengeksekusi JavaScript arbitrer.</p></div></section>
+ <section class="panel"><div class="panelhead"><h2>Status Fitur</h2></div><div class="content hint"><p class="ok">✓ Editor teks dan penyimpanan lokal</p><p class="ok">✓ Delapan paket kosakata + kamus JSON kustom</p><p class="ok">✓ Penerjemah token yang menjaga string/komentar</p><p class="ok">✓ Pratinjau terbatas tanpa eval / Function</p><p class="warn">○ Belum terhubung ke compiler Rust/WASM</p><p class="warn">○ Belum ada IntelliSense, debugger, multi-file, atau kolaborasi cloud</p></div></section>
+</aside>
+</main><footer>Clase Web Studio · Berjalan lokal di browser · Tidak mengirim kode ke server</footer>
+<script type="module">
+import {buildDictionary,translateKeywords,validateCustomDictionary,runPreview} from "./core.js";
+const $=id=>document.getElementById(id);
+let vocab,custom={};
+const packs=["Indonesia","English","Jawa","Sunda","Melayu","Minang","Batak Toba","Betawi"];
+async function init(){vocab=await (await fetch("./kosakata.json")).json();for(const p of packs){const o=document.createElement("option");o.value=p;o.textContent=p;$("language").append(o)}
+try{custom=validateCustomDictionary(JSON.parse(localStorage.getItem("clase.customDict")||"{}"))}catch{custom={}}
+$("editor").value=localStorage.getItem("clase.source")||$("editor").value;updateLines();$("dictState").textContent="Kamus siap · "+packs.length+" paket bahasa."}
+function updateLines(){const e=$("editor");$("nums").textContent=Array.from({length:e.value.split("\n").length},(_,i)=>i+1).join("\n");$("lineState").textContent="Baris "+(e.value.slice(0,e.selectionStart).split("\n").length)}
+$("editor").addEventListener("input",()=>{localStorage.setItem("clase.source",$("editor").value);$("saveState").textContent="Tersimpan lokal";updateLines()});
+$("editor").addEventListener("click",updateLines);$("editor").addEventListener("keyup",updateLines);
+$("editor").addEventListener("keydown",e=>{if(e.key==="Tab"){e.preventDefault();const a=e.target.selectionStart,b=e.target.selectionEnd;e.target.setRangeText("    ",a,b,"end");e.target.dispatchEvent(new Event("input"))}});
+$("translateBtn").onclick=()=>{const dict=buildDictionary(vocab.bahasa[$("language").value],custom);$("editor").value=translateKeywords($("editor").value,dict);$("editor").dispatchEvent(new Event("input"));$("dictState").textContent="Penerjemahan selesai ke kata kunci kanonis Clase."};
+$("importDict").onclick=()=>{try{custom=validateCustomDictionary(JSON.parse($("importText").value));localStorage.setItem("clase.customDict",JSON.stringify(custom));$("dictState").textContent="Kamus khusus berhasil diimpor: "+Object.keys(custom).length+" entri."}catch(e){$("dictState").textContent="Gagal impor: "+e.message}};
+$("exportDict").onclick=()=>{const b=new Blob([JSON.stringify(custom,null,2)],{type:"application/json"}),u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download="clase-kamus-kustom.json";a.click();URL.revokeObjectURL(u)};
+$("runBtn").onclick=()=>{const r=runPreview($("editor").value);$("console").textContent=r.output.join("\n")+(r.error?"\n"+r.error:"")||"(tidak ada output)";$("console").className=r.error?"danger":"ok"};
+$("clearBtn").onclick=()=>$("console").textContent="";
+$("newBtn").onclick=()=>{if(confirm("Buat dokumen baru? Kode saat ini akan diganti.")){$("editor").value="";$("editor").dispatchEvent(new Event("input"))}};
+$("downloadBtn").onclick=()=>{const b=new Blob([$("editor").value],{type:"text/plain"}),u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download="program.cls";a.click();URL.revokeObjectURL(u)};
+init().catch(e=>$("dictState").textContent="Gagal memuat kamus: "+e.message);
+</script></body></html>
