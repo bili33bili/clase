@@ -112,7 +112,7 @@ kompiler `clase` sendiri sekitar 760 KB. Angka di platform lain berbeda.
 
 ## Web Studio (MVP)
 
-Buka `studio/index.html` melalui server statis lokal (misalnya `python -m http.server 8000` dari root repositori, lalu kunjungi `/studio/`). Studio menyediakan editor browser, penyimpanan lokal, ekspor `.cls`, delapan paket kosakata, impor/ekspor kamus JSON khusus, penerjemah kata kunci, dan pratinjau terbatas.
+Buka `studio/index.html` melalui server statis lokal (misalnya `python -m http.server 8000` dari root repositori, lalu kunjungi `/studio/`). Studio menyediakan editor browser, penyimpanan lokal, ekspor `.cls`, delapan paket kosakata, impor/ekspor kamus JSON khusus, penerjemah kata kunci, pratinjau terbatas, dan demo kubus WebGL2 terpisah.
 
 **Batasan penting:** pratinjau hanya mendukung pernyataan `cetak("teks")` dan ekspresi aritmetika angka sederhana. Studio belum memanggil kompiler Rust, belum menjadi WASM, dan belum mendukung eksekusi seluruh bahasa Clase. Penerjemah hanya mengganti token kata kunci; paket bahasa adalah kamus bantu, bukan klaim bahwa parser native menerima semua dialek secara langsung.
 
