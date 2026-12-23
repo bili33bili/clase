@@ -1,0 +1,14 @@
+[package]
+name = "clase"
+version = "1.0.0"
+edition = "2021"
+description = "Bahasa pemrograman kompilasi native berbahasa Indonesia"
+
+[dependencies]
+
+# Sengaja tanpa LTO agar aman di Termux Android
+[profile.release]
+opt-level = "z"
+panic = "abort"
+strip = true
+codegen-units = 1
