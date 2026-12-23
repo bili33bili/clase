@@ -60,4 +60,4 @@ jobs:
       - name: Validate vocabulary JSON
         run: node -e "JSON.parse(require('node:fs').readFileSync('studio/kosakata.json', 'utf8'))"
       - name: Run Studio unit tests
-        run: node --test tests/studio.test.mjs
+        run: node --test tests/*.test.mjs
