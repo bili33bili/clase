@@ -24,7 +24,7 @@ export function translateKeywords(source, dictionary) {
     if (c === '"' || c === "'") {
       const quote = c, start = i++;
       while (i < source.length) {
-        if (source[i] === "\\\\") { i += 2; continue; }
+        if (source[i] === "\\") { i += 2; continue; }
         if (source[i] === quote) { i++; break; }
         i++;
       }
