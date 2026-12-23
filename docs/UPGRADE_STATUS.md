@@ -31,3 +31,5 @@ Buka `http://127.0.0.1:8000/studio/`.
 Status hasil CI harus dilihat dari tab Actions; job yang masih queued/running belum dihitung lulus. Jangan gabungkan branch ke `main` sebelum seluruh job yang relevan lulus dan review selesai.
 
 Demo WebGL2 di Studio menggambar kubus berputar langsung di browser. Ini adalah demo runtime JavaScript terpisah, bukan backend compiler `.cls`; ketersediaan WebGL2 bergantung pada browser/perangkat.
+
+CI note: format check is currently non-blocking because multiple pre-existing Rust files (including main, parser, pemeriksa, repl, and lexer) differ from rustfmt output. Rust tests and release build remain blocking checks; format cleanup is tracked separately to avoid a large unrelated formatting-only diff.
