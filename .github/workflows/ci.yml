@@ -18,10 +18,12 @@ concurrency:
 jobs:
   format-rust:
     name: Rust auto-format
-    if: github.event_name == 'push' && github.actor != 'github-actions[bot]'
+    if: (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
         with:
           ref: ${{ github.ref_name }}
       - uses: dtolnay/rust-toolchain@stable
@@ -42,6 +44,8 @@ jobs:
           git push
 
   rust:
+    needs: format-rust
+    if: always() && (needs.format-rust.result == 'success' || needs.format-rust.result == 'skipped')
     name: Rust checks (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
@@ -61,6 +65,8 @@ jobs:
         run: cargo build --release
 
   native-smoke:
+    needs: format-rust
+    if: always() && (needs.format-rust.result == 'success' || needs.format-rust.result == 'skipped')
     name: Native compiler smoke test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
@@ -80,6 +86,8 @@ jobs:
         run: cargo run -- jalan tests/fixtures/hello.cls
 
   studio-tests:
+    needs: format-rust
+    if: always() && (needs.format-rust.result == 'success' || needs.format-rust.result == 'skipped')
     name: Web Studio tests
     runs-on: ubuntu-latest
     steps:
