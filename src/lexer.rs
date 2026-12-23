@@ -150,3 +150,38 @@ fn angka(c: &[char], i: &mut usize) -> Result<Tok, String> {
         s.parse().map(Tok::Angka).map_err(|_| "angka terlalu besar".into())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{pindai, Tok};
+
+    #[test]
+    fn memindai_kata_kunci_dan_nama() {
+        let t = pindai("ubah nilai :: Angka = 12").unwrap();
+        assert_eq!(t[0].t, Tok::Kunci("ubah"));
+        assert_eq!(t[1].t, Tok::Nama("nilai".into()));
+        assert_eq!(t[2].t, Tok::Sim("::"));
+        assert_eq!(t[3].t, Tok::Nama("Angka".into()));
+        assert_eq!(t[5].t, Tok::Angka(12));
+    }
+
+    #[test]
+    fn memindai_string_escape_dan_komentar() {
+        let t = pindai("cetak(\"baris\\nkedua\") // komentar\n").unwrap();
+        assert_eq!(t[2].t, Tok::Teks("baris\nkedua".into()));
+        assert_eq!(t[3].t, Tok::Sim(")"));
+        assert_eq!(t[3].baris, 1);
+    }
+
+    #[test]
+    fn memindai_angka_heksa_dan_desimal() {
+        let t = pindai("0xFF 12.5").unwrap();
+        assert_eq!(t[0].t, Tok::Angka(255));
+        assert_eq!(t[1].t, Tok::Desimal(12.5));
+    }
+
+    #[test]
+    fn menolak_karakter_tidak_dikenal() {
+        assert!(pindai("cetak(@)").is_err());
+    }
+}
