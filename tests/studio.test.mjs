@@ -31,3 +31,10 @@ test("pratinjau menolak kode yang belum didukung", () => {
   assert.match(runPreview('ubah x :: Angka = 2').error, /belum didukung/);
   assert.match(runPreview('cetak(window.location)').error, /belum didukung/);
 });
+
+test("penerjemah menjaga escape sequence dalam string", () => {
+  const d = buildDictionary(vocab.bahasa.English);
+  const src = 'cetak("kutip \\"function\\" dan \\\\ path") // if tetap';
+  const got = translateKeywords(src, d);
+  assert.equal(got, src);
+});
