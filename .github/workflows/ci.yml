@@ -48,3 +48,16 @@ jobs:
         run: xcode-select -p
       - name: Run language program
         run: cargo run -- jalan tests/fixtures/hello.cls
+
+  studio-tests:
+    name: Web Studio tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate vocabulary JSON
+        run: node -e "JSON.parse(require('node:fs').readFileSync('studio/kosakata.json', 'utf8'))"
+      - name: Run Studio unit tests
+        run: node --test tests/studio.test.mjs
