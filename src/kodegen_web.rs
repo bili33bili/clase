@@ -41,7 +41,11 @@ impl Js<'_> {
                 let f: Vec<String> = self.p.bentuk[n]
                     .iter()
                     .map(|(k, t)| {
-                        let d = if matches!(t, Tipe::Daftar(x) if **x == Tipe::Bentuk(n.clone())) { "\"s\"".into() } else { self.desk(t) };
+                        let d = if matches!(t, Tipe::Daftar(x) if **x == Tipe::Bentuk(n.clone())) {
+                            "\"s\"".into()
+                        } else {
+                            self.desk(t)
+                        };
                         format!("[\"{}\",{}]", k, d)
                     })
                     .collect();
@@ -53,7 +57,9 @@ impl Js<'_> {
 
     fn nilai(&self, e: &Expr) -> String {
         let s = self.expr(e);
-        if matches!(e.k, E::Nama(_) | E::Indeks(..) | E::Bidang(..)) && matches!(e.tipe, Tipe::Daftar(_) | Tipe::Bentuk(_)) {
+        if matches!(e.k, E::Nama(_) | E::Indeks(..) | E::Bidang(..))
+            && matches!(e.tipe, Tipe::Daftar(_) | Tipe::Bentuk(_))
+        {
             format!("cl.salin({})", s)
         } else {
             s
@@ -75,7 +81,13 @@ impl Js<'_> {
             E::Teks(s) => teks_js(s),
             E::Logika(b) => b.to_string(),
             E::Nama(n) => format!("u_{}", n),
-            E::Daftar(v) => format!("[{}]", v.iter().map(|x| self.nilai(x)).collect::<Vec<_>>().join(", ")),
+            E::Daftar(v) => format!(
+                "[{}]",
+                v.iter()
+                    .map(|x| self.nilai(x))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
             E::Uner(op, x) => format!("({}({}))", if *op == "-" { "-" } else { "!" }, self.expr(x)),
             E::Biner(op, a, b) => {
                 if e.tipe == Tipe::Teks {
@@ -99,7 +111,11 @@ impl Js<'_> {
             E::Bidang(a, n) => format!("{}.{}", self.expr(a), n),
             E::Panggil(n, arg) => {
                 if let Some(b) = self.p.bentuk.get(n) {
-                    let f: Vec<String> = b.iter().zip(arg).map(|(f, a)| format!("{}: {}", f.0, self.nilai(a))).collect();
+                    let f: Vec<String> = b
+                        .iter()
+                        .zip(arg)
+                        .map(|(f, a)| format!("{}: {}", f.0, self.nilai(a)))
+                        .collect();
                     return format!("({{{}}})", f.join(", "));
                 }
                 let v: Vec<String> = arg.iter().map(|a| self.expr(a)).collect();
@@ -110,10 +126,16 @@ impl Js<'_> {
                     "cetak" => format!("cl.cetak({})", self.ke_teks(&arg[0])),
                     "teks" => self.ke_teks(&arg[0]),
                     "tambah" => format!("{}.push({})", v[0], self.nilai(&arg[1])),
-                    "perintah_sistem" | "perintah_keluaran" | "baca_berkas" | "tulis_berkas" | "hapus_berkas" | "daftar_berkas" | "baca_biner" | "tulis_biner" => {
-                        format!("(()=>{{throw new Error(\"{} tidak tersedia di browser\")}})()", n)
+                    "perintah_sistem" | "perintah_keluaran" | "baca_berkas" | "tulis_berkas"
+                    | "hapus_berkas" | "daftar_berkas" | "baca_biner" | "tulis_biner" => {
+                        format!(
+                            "(()=>{{throw new Error(\"{} tidak tersedia di browser\")}})()",
+                            n
+                        )
                     }
-                    "game_berjalan" | "jeda" | "http_ambil" | "http_kirim" => format!("(await cl.{}({}))", n, v.join(", ")),
+                    "game_berjalan" | "jeda" | "http_ambil" | "http_kirim" => {
+                        format!("(await cl.{}({}))", n, v.join(", "))
+                    }
                     _ => format!("cl.{}({})", n, v.join(", ")),
                 }
             }
@@ -133,7 +155,12 @@ impl Js<'_> {
                     let _ = writeln!(out, "u_{} = {};", nama, self.nilai(nilai));
                 } else {
                     *n += 1;
-                    let _ = writeln!(out, "const t{n} = {};\nlet u_{} = t{n};", self.nilai(nilai), nama);
+                    let _ = writeln!(
+                        out,
+                        "const t{n} = {};\nlet u_{} = t{n};",
+                        self.nilai(nilai),
+                        nama
+                    );
                 }
             }
             S::Ubah(t, v) => {
@@ -154,7 +181,9 @@ impl Js<'_> {
                 let t = *n;
                 let _ = writeln!(out, "{{ const t{t} = {}; let s{t} = false;", self.expr(x));
                 for (pola, aksi) in lengan {
-                    let syarat = pola.as_ref().map_or("true".into(), |p| format!("t{} === {}", t, self.expr(p)));
+                    let syarat = pola
+                        .as_ref()
+                        .map_or("true".into(), |p| format!("t{} === {}", t, self.expr(p)));
                     let _ = writeln!(out, "if (!s{t} && ({syarat})) {{ s{t} = true;");
                     self.blok(aksi, out, n);
                     out.push_str("}\n");
@@ -164,7 +193,11 @@ impl Js<'_> {
             S::UlangKali(x, b) => {
                 *n += 1;
                 let t = *n;
-                let _ = writeln!(out, "for (let i{t} = 0, n{t} = {}; i{t} < n{t}; i{t}++) {{", self.expr(x));
+                let _ = writeln!(
+                    out,
+                    "for (let i{t} = 0, n{t} = {}; i{t} < n{t}; i{t}++) {{",
+                    self.expr(x)
+                );
                 self.blok(b, out, n);
                 out.push_str("}\n");
             }
@@ -174,7 +207,11 @@ impl Js<'_> {
                 out.push_str("}\n");
             }
             S::Kembali(v) => {
-                let _ = writeln!(out, "return {};", v.as_ref().map_or(String::new(), |e| self.nilai(e)));
+                let _ = writeln!(
+                    out,
+                    "return {};",
+                    v.as_ref().map_or(String::new(), |e| self.nilai(e))
+                );
             }
             S::Hentikan => out.push_str("break;\n"),
             S::Lanjut => out.push_str("continue;\n"),

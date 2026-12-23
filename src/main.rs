@@ -44,7 +44,9 @@ fn pindai(dir: &Path, cls: &mut Vec<PathBuf>, web: &mut Vec<PathBuf>, dalam: u32
             continue;
         }
         if jenis.is_dir() {
-            if dalam < 16 && !["target", "node_modules", "dist-web", "docker-clase"].contains(&nama.as_str()) {
+            if dalam < 16
+                && !["target", "node_modules", "dist-web", "docker-clase"].contains(&nama.as_str())
+            {
                 pindai(&p, cls, web, dalam + 1)?;
             }
             continue;
@@ -63,7 +65,9 @@ fn muat_proyek(masukan: &str) -> R<Proyek> {
     let mut program = parser::program_dasar()?;
     let mut sudah = HashSet::new();
     let mut berkas_web = Vec::new();
-    let penuh = jalur.canonicalize().map_err(|e| format!("{}: {}", masukan, e))?;
+    let penuh = jalur
+        .canonicalize()
+        .map_err(|e| format!("{}: {}", masukan, e))?;
     let akar;
     if penuh.is_dir() {
         akar = penuh.clone();
@@ -80,7 +84,10 @@ fn muat_proyek(masukan: &str) -> R<Proyek> {
         }
         for f in web {
             let rel = f.strip_prefix(jalur).unwrap_or(&f);
-            let rute = rel.components().map(|c| format!("/{}", c.as_os_str().to_string_lossy())).collect::<String>();
+            let rute = rel
+                .components()
+                .map(|c| format!("/{}", c.as_os_str().to_string_lossy()))
+                .collect::<String>();
             berkas_web.push((rute, f));
         }
     } else {
@@ -90,13 +97,27 @@ fn muat_proyek(masukan: &str) -> R<Proyek> {
     let mut web = Vec::new();
     for (rute, f) in &berkas_web {
         let isi = std::fs::read(f).map_err(|e| format!("{}: {}", f.display(), e))?;
-        web.push(AsetWeb { rute: rute.clone(), isi });
+        web.push(AsetWeb {
+            rute: rute.clone(),
+            isi,
+        });
     }
     let mut periksa = Pemeriksa::baru();
     periksa.periksa(&mut program)?;
-    let nama = if penuh.is_dir() { penuh.file_name() } else { penuh.file_stem() }
-        .map_or("program".into(), |n| n.to_string_lossy().into_owned());
-    Ok(Proyek { program, periksa, web, berkas_web, nama, akar })
+    let nama = if penuh.is_dir() {
+        penuh.file_name()
+    } else {
+        penuh.file_stem()
+    }
+    .map_or("program".into(), |n| n.to_string_lossy().into_owned());
+    Ok(Proyek {
+        program,
+        periksa,
+        web,
+        berkas_web,
+        nama,
+        akar,
+    })
 }
 
 fn cari_cc() -> R<String> {
@@ -107,7 +128,9 @@ fn cari_cc() -> R<String> {
         .iter()
         .find(|c| Command::new(c).arg("--version").output().is_ok())
         .map(|c| c.to_string())
-        .ok_or_else(|| "kompiler C tidak ditemukan. Pasang clang atau gcc (Termux: pkg install clang)".into())
+        .ok_or_else(|| {
+            "kompiler C tidak ditemukan. Pasang clang atau gcc (Termux: pkg install clang)".into()
+        })
 }
 
 fn folder_sementara() -> R<PathBuf> {
@@ -124,7 +147,14 @@ fn kompilasi(pr: &Proyek, keluaran: &Path, grafis: bool) -> R<()> {
     let sumber = tmp.join("program.c");
     std::fs::write(&sumber, c).map_err(|e| e.to_string())?;
     let mut p = Command::new(&cc);
-    p.args(["-std=c99", "-Os", "-fwrapv", "-w", "-ffunction-sections", "-fdata-sections"]);
+    p.args([
+        "-std=c99",
+        "-Os",
+        "-fwrapv",
+        "-w",
+        "-ffunction-sections",
+        "-fdata-sections",
+    ]);
     if cfg!(target_os = "macos") {
         p.arg("-Wl,-dead_strip");
     } else {
@@ -133,7 +163,10 @@ fn kompilasi(pr: &Proyek, keluaran: &Path, grafis: bool) -> R<()> {
     p.arg("-o").arg(keluaran).arg(&sumber);
     if grafis {
         p.arg("-DCLASE_GRAFIS");
-        match Command::new("sdl2-config").args(["--cflags", "--libs"]).output() {
+        match Command::new("sdl2-config")
+            .args(["--cflags", "--libs"])
+            .output()
+        {
             Ok(o) if o.status.success() => {
                 p.args(String::from_utf8_lossy(&o.stdout).split_whitespace());
             }
@@ -151,7 +184,10 @@ fn kompilasi(pr: &Proyek, keluaran: &Path, grafis: bool) -> R<()> {
     let _ = std::fs::remove_dir_all(&tmp);
     let hasil = hasil?;
     if !hasil.status.success() {
-        return Err(format!("kompiler C gagal:\n{}", String::from_utf8_lossy(&hasil.stderr)));
+        return Err(format!(
+            "kompiler C gagal:\n{}",
+            String::from_utf8_lossy(&hasil.stderr)
+        ));
     }
     Ok(())
 }
@@ -159,9 +195,16 @@ fn kompilasi(pr: &Proyek, keluaran: &Path, grafis: bool) -> R<()> {
 fn jalan(masukan: &str, arg: &[String]) -> R<i32> {
     let pr = muat_proyek(masukan)?;
     let tmp = folder_sementara()?;
-    let exe = tmp.join(if cfg!(windows) { "program.exe" } else { "program" });
+    let exe = tmp.join(if cfg!(windows) {
+        "program.exe"
+    } else {
+        "program"
+    });
     let hasil = kompilasi(&pr, &exe, false).and_then(|_| {
-        Command::new(&exe).args(arg).status().map_err(|e| e.to_string())
+        Command::new(&exe)
+            .args(arg)
+            .status()
+            .map_err(|e| e.to_string())
     });
     let _ = std::fs::remove_dir_all(&tmp);
     Ok(hasil?.code().unwrap_or(1))
@@ -206,19 +249,36 @@ fn docker(masukan: &str) -> R<()> {
     let df = "FROM alpine:3.20 AS bangun\nRUN apk add --no-cache gcc musl-dev\nCOPY program.c /src/\nRUN gcc -std=c99 -Os -s -static -fwrapv -w -o /app /src/program.c -lm\n\nFROM scratch\nCOPY --from=bangun /app /app\nENV CLASE_HOST=0.0.0.0\nENTRYPOINT [\"/app\"]\n";
     std::fs::write(dir.join("program.c"), c).map_err(|e| e.to_string())?;
     std::fs::write(dir.join("Dockerfile"), df).map_err(|e| e.to_string())?;
-    let label: String = pr.nama.to_lowercase().chars().filter(|c| c.is_ascii_alphanumeric()).collect();
+    let label: String = pr
+        .nama
+        .to_lowercase()
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect();
     let label = format!("clase-{}", if label.is_empty() { "app" } else { &label });
     println!("Dockerfile dibuat di {}", dir.display());
-    match Command::new("docker").args(["build", "-t", &label]).arg(&dir).status() {
+    match Command::new("docker")
+        .args(["build", "-t", &label])
+        .arg(&dir)
+        .status()
+    {
         Ok(s) if s.success() => println!("image siap: docker run --rm -p 8080:8080 {}", label),
         Ok(_) => return Err("docker build gagal".into()),
-        Err(_) => println!("docker tidak ditemukan; di mesin ber-Docker jalankan: docker build -t {} {}", label, dir.display()),
+        Err(_) => println!(
+            "docker tidak ditemukan; di mesin ber-Docker jalankan: docker build -t {} {}",
+            label,
+            dir.display()
+        ),
     }
     Ok(())
 }
 
 fn cli(a: &[String]) -> R<i32> {
-    let perlu = || a.get(1).map(String::as_str).ok_or_else(|| BANTUAN.to_string());
+    let perlu = || {
+        a.get(1)
+            .map(String::as_str)
+            .ok_or_else(|| BANTUAN.to_string())
+    };
     match a.first().map(String::as_str) {
         None => repl::mulai()?,
         Some("jalan") => return jalan(perlu()?, &a[2..]),
@@ -230,7 +290,9 @@ fn cli(a: &[String]) -> R<i32> {
                 match x.as_str() {
                     "--grafis" => grafis = true,
                     "--target" if sisa.next().map(String::as_str) == Some("web") => web = true,
-                    s if !s.starts_with('-') && keluaran.is_none() => keluaran = Some(PathBuf::from(s)),
+                    s if !s.starts_with('-') && keluaran.is_none() => {
+                        keluaran = Some(PathBuf::from(s))
+                    }
                     s => return Err(format!("opsi tidak dikenal: {}\n{}", s, BANTUAN)),
                 }
             }
@@ -251,7 +313,13 @@ fn cli(a: &[String]) -> R<i32> {
             });
             if web {
                 // jangan menimpa berkas sumber
-                if keluaran.canonicalize().map_or(false, |k| k == pr.akar || pr.berkas_web.iter().any(|b| b.1.canonicalize().map_or(false, |f| f.parent() == Some(k.as_path())))) {
+                if keluaran.canonicalize().map_or(false, |k| {
+                    k == pr.akar
+                        || pr.berkas_web.iter().any(|b| {
+                            b.1.canonicalize()
+                                .map_or(false, |f| f.parent() == Some(k.as_path()))
+                        })
+                }) {
                     return Err("folder keluaran web tidak boleh sama dengan folder sumber".into());
                 }
                 bangun_web(&pr, &keluaran)?;

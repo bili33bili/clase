@@ -69,7 +69,12 @@ pub struct Stmt {
 
 #[derive(Debug, Clone)]
 pub enum S {
-    Deklarasi { nama: String, tetap: bool, tipe: Tipe, nilai: Expr },
+    Deklarasi {
+        nama: String,
+        tetap: bool,
+        tipe: Tipe,
+        nilai: Expr,
+    },
     Ubah(Expr, Expr),
     Ekspr(Expr),
     Jika(Expr, Vec<Stmt>, Vec<Stmt>),
@@ -126,7 +131,10 @@ impl Parser {
         &self.t[self.i]
     }
     fn pos(&self) -> Posisi {
-        Posisi { berkas: self.berkas.clone(), baris: self.lihat().baris }
+        Posisi {
+            berkas: self.berkas.clone(),
+            baris: self.lihat().baris,
+        }
     }
     fn galat<T>(&self, pesan: impl std::fmt::Display) -> R<T> {
         Err(self.pos().galat(pesan))
@@ -166,7 +174,10 @@ impl Parser {
                 self.maju();
                 Ok(n)
             }
-            Tok::Kunci(k) => self.galat(format!("'{}' adalah kata kunci, tidak bisa dipakai sebagai nama", k)),
+            Tok::Kunci(k) => self.galat(format!(
+                "'{}' adalah kata kunci, tidak bisa dipakai sebagai nama",
+                k
+            )),
             _ => self.galat("diharapkan sebuah nama"),
         }
     }
@@ -197,7 +208,11 @@ impl Parser {
     }
 
     fn baru_expr(k: E, pos: Posisi) -> Expr {
-        Expr { k, pos, tipe: Tipe::Kosong }
+        Expr {
+            k,
+            pos,
+            tipe: Tipe::Kosong,
+        }
     }
 
     fn expr(&mut self) -> R<Expr> {
@@ -343,11 +358,19 @@ impl Parser {
             let tetap = self.maju() == Tok::Kunci("tetap");
             let nama = self.nama()?;
             if !self.sim("::") {
-                return self.galat(format!("'{}' wajib diberi tipe: {} :: Tipe = nilai", nama, nama));
+                return self.galat(format!(
+                    "'{}' wajib diberi tipe: {} :: Tipe = nilai",
+                    nama, nama
+                ));
             }
             let tipe = self.tipe()?;
             self.wajib("=")?;
-            S::Deklarasi { nama, tetap, tipe, nilai: self.expr()? }
+            S::Deklarasi {
+                nama,
+                tetap,
+                tipe,
+                nilai: self.expr()?,
+            }
         } else if self.kunci("jika") {
             return self.jika(pos);
         } else if self.kunci("cocok") {
@@ -362,7 +385,11 @@ impl Parser {
                     Some(self.expr()?)
                 };
                 self.wajib("~>")?;
-                let aksi = if matches!(self.lihat().t, Tok::Sim("[")) { self.blok()? } else { vec![self.pernyataan()?] };
+                let aksi = if matches!(self.lihat().t, Tok::Sim("[")) {
+                    self.blok()?
+                } else {
+                    vec![self.pernyataan()?]
+                };
                 self.sim(",");
                 lengan.push((pola, aksi));
             }
@@ -406,16 +433,28 @@ impl Parser {
         let mut tidak = Vec::new();
         if self.kunci("lain") {
             let p = self.pos();
-            tidak = if self.kunci("jika") { vec![self.jika(p)?] } else { self.blok()? };
+            tidak = if self.kunci("jika") {
+                vec![self.jika(p)?]
+            } else {
+                self.blok()?
+            };
         }
-        Ok(Stmt { k: S::Jika(c, ya, tidak), pos })
+        Ok(Stmt {
+            k: S::Jika(c, ya, tidak),
+            pos,
+        })
     }
 }
 
 /// Parse satu sumber. Mengembalikan daftar `pakai`.
 pub fn urai(sumber: &str, berkas: &str, dasar: &Path, p: &mut Program) -> R<Vec<(String, Posisi)>> {
     let t = pindai(sumber).map_err(|(b, m)| format!("{}:{}: {}", berkas, b, m))?;
-    let mut s = Parser { t, i: 0, berkas: berkas.into(), dalam: 0 };
+    let mut s = Parser {
+        t,
+        i: 0,
+        berkas: berkas.into(),
+        dalam: 0,
+    };
     let mut pakai = Vec::new();
     while s.lihat().t != Tok::Akhir {
         let pos = s.pos();
@@ -459,7 +498,13 @@ pub fn urai(sumber: &str, berkas: &str, dasar: &Path, p: &mut Program) -> R<Vec<
             }
             let hasil = if s.sim("->") { s.tipe()? } else { Tipe::Kosong };
             let badan = s.blok()?;
-            p.fungsi.push(Fungsi { nama, param, hasil, badan, pos });
+            p.fungsi.push(Fungsi {
+                nama,
+                param,
+                hasil,
+                badan,
+                pos,
+            });
         } else {
             let st = s.pernyataan()?;
             p.utama.push(st);
@@ -481,26 +526,36 @@ fn cari_pustaka(nama: &str) -> Option<PathBuf> {
     if let Ok(d) = std::env::var("CLASE_PUSTAKA") {
         calon.push(PathBuf::from(d));
     }
-    if let Some(d) = std::env::current_exe().ok().and_then(|e| e.parent()?.parent().map(|x| x.to_path_buf())) {
+    if let Some(d) = std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent()?.parent().map(|x| x.to_path_buf()))
+    {
         calon.push(d.join("share/clase"));
     }
-    calon.into_iter().map(|d| d.join(nama)).find(|f| f.is_file())
+    calon
+        .into_iter()
+        .map(|d| d.join(nama))
+        .find(|f| f.is_file())
 }
 
 /// Muat berkas beserta seluruh `pakai` secara rekursif; `sudah` mencegah impor melingkar.
 pub fn muat(jalur: &Path, p: &mut Program, sudah: &mut HashSet<PathBuf>) -> R<()> {
-    let kunci = jalur.canonicalize().map_err(|e| format!("{}: {}", jalur.display(), e))?;
+    let kunci = jalur
+        .canonicalize()
+        .map_err(|e| format!("{}: {}", jalur.display(), e))?;
     if !sudah.insert(kunci) {
         return Ok(());
     }
-    let sumber = std::fs::read_to_string(jalur).map_err(|e| format!("{}: {}", jalur.display(), e))?;
+    let sumber =
+        std::fs::read_to_string(jalur).map_err(|e| format!("{}: {}", jalur.display(), e))?;
     let dasar = jalur.parent().unwrap_or(Path::new("."));
     let mut ini = Program::default();
     let pakai = urai(&sumber, &jalur.display().to_string(), dasar, &mut ini)?;
     for (n, pos) in pakai {
         let mut t = dasar.join(&n);
         if !t.is_file() {
-            t = cari_pustaka(&n).ok_or_else(|| pos.galat(format!("modul \"{}\" tidak ditemukan", n)))?;
+            t = cari_pustaka(&n)
+                .ok_or_else(|| pos.galat(format!("modul \"{}\" tidak ditemukan", n)))?;
         }
         muat(&t, p, sudah)?;
     }

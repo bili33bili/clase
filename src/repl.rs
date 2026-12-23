@@ -78,7 +78,11 @@ struct Mesin {
 }
 
 fn shell(c: &str) -> Command {
-    let mut p = if cfg!(windows) { Command::new("cmd") } else { Command::new("sh") };
+    let mut p = if cfg!(windows) {
+        Command::new("cmd")
+    } else {
+        Command::new("sh")
+    };
     p.arg(if cfg!(windows) { "/C" } else { "-c" }).arg(c);
     p
 }
@@ -95,16 +99,24 @@ impl Mesin {
 
     fn tempat(&mut self, e: &Expr) -> R<&mut Nilai> {
         match &e.k {
-            E::Nama(n) => self.slot(n).ok_or_else(|| e.pos.galat(format!("'{}' belum bernilai", n))),
+            E::Nama(n) => self
+                .slot(n)
+                .ok_or_else(|| e.pos.galat(format!("'{}' belum bernilai", n))),
             E::Indeks(a, i) => {
                 let i = self.angka(i)?;
                 match self.tempat(a)? {
-                    N::Daftar(v) => v.get_mut(i as usize).ok_or_else(|| e.pos.galat("indeks di luar jangkauan daftar")),
+                    N::Daftar(v) => v
+                        .get_mut(i as usize)
+                        .ok_or_else(|| e.pos.galat("indeks di luar jangkauan daftar")),
                     _ => Err(e.pos.galat("bukan daftar")),
                 }
             }
             E::Bidang(a, f) => match self.tempat(a)? {
-                N::Bentuk(_, v) => v.iter_mut().find(|x| x.0 == *f).map(|x| &mut x.1).ok_or_else(|| e.pos.galat("bidang tidak ada")),
+                N::Bentuk(_, v) => v
+                    .iter_mut()
+                    .find(|x| x.0 == *f)
+                    .map(|x| &mut x.1)
+                    .ok_or_else(|| e.pos.galat("bidang tidak ada")),
                 _ => Err(e.pos.galat("bukan bentuk")),
             },
             _ => Err(e.pos.galat("tidak bisa diubah")),
@@ -127,7 +139,10 @@ impl Mesin {
             E::Desimal(n) => N::Desimal(*n),
             E::Teks(s) => N::Teks(s.clone()),
             E::Logika(b) => N::Logika(*b),
-            E::Nama(n) => self.slot(n).map(|v| v.clone()).ok_or_else(|| e.pos.galat(format!("'{}' belum bernilai", n)))?,
+            E::Nama(n) => self
+                .slot(n)
+                .map(|v| v.clone())
+                .ok_or_else(|| e.pos.galat(format!("'{}' belum bernilai", n)))?,
             E::Daftar(v) => N::Daftar(v.iter().map(|x| self.nilai(x)).collect::<R<_>>()?),
             E::Uner(_, x) => match self.nilai(x)? {
                 N::Angka(n) => N::Angka(n.wrapping_neg()),
@@ -172,12 +187,18 @@ impl Mesin {
                 let v = self.nilai(a)?;
                 let i = self.angka(i)?;
                 match v {
-                    N::Daftar(mut v) if i >= 0 && (i as usize) < v.len() => v.swap_remove(i as usize),
+                    N::Daftar(mut v) if i >= 0 && (i as usize) < v.len() => {
+                        v.swap_remove(i as usize)
+                    }
                     _ => return Err(e.pos.galat("indeks di luar jangkauan daftar")),
                 }
             }
             E::Bidang(a, f) => match self.nilai(a)? {
-                N::Bentuk(_, v) => v.into_iter().find(|x| x.0 == *f).map(|x| x.1).ok_or_else(|| e.pos.galat("bidang tidak ada"))?,
+                N::Bentuk(_, v) => v
+                    .into_iter()
+                    .find(|x| x.0 == *f)
+                    .map(|x| x.1)
+                    .ok_or_else(|| e.pos.galat("bidang tidak ada"))?,
                 _ => return Err(e.pos.galat("bukan bentuk")),
             },
             E::Panggil(n, arg) => self.panggil(e, n, arg)?,
@@ -251,22 +272,44 @@ impl Mesin {
                 N::Kosong
             }
             ("keluar_program", Some(N::Angka(k))) => std::process::exit(*k as i32),
-            ("perintah_sistem", _) => N::Angka(shell(&s(0)).status().ok().and_then(|x| x.code()).unwrap_or(-1) as i64),
-            ("perintah_keluaran", _) => N::Teks(shell(&s(0)).output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default()),
+            ("perintah_sistem", _) => N::Angka(
+                shell(&s(0))
+                    .status()
+                    .ok()
+                    .and_then(|x| x.code())
+                    .unwrap_or(-1) as i64,
+            ),
+            ("perintah_keluaran", _) => N::Teks(
+                shell(&s(0))
+                    .output()
+                    .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+                    .unwrap_or_default(),
+            ),
             ("baca_berkas", _) => N::Teks(std::fs::read_to_string(s(0)).unwrap_or_default()),
             ("baca_biner", _) => N::Biner(std::fs::read(s(0)).unwrap_or_default()),
             ("teks_dari", Some(N::Biner(b))) => N::Teks(String::from_utf8_lossy(b).into_owned()),
             ("tulis_berkas", _) => N::Logika(std::fs::write(s(0), s(1)).is_ok()),
-            ("tulis_biner", _) => N::Logika(matches!(&a[1], N::Biner(b) if std::fs::write(s(0), b).is_ok())),
+            ("tulis_biner", _) => {
+                N::Logika(matches!(&a[1], N::Biner(b) if std::fs::write(s(0), b).is_ok()))
+            }
             ("hapus_berkas", _) => N::Logika(std::fs::remove_file(s(0)).is_ok()),
             ("daftar_berkas", _) => {
                 let mut v: Vec<String> = std::fs::read_dir(s(0))
-                    .map(|d| d.flatten().map(|x| x.file_name().to_string_lossy().into_owned()).collect())
+                    .map(|d| {
+                        d.flatten()
+                            .map(|x| x.file_name().to_string_lossy().into_owned())
+                            .collect()
+                    })
                     .unwrap_or_default();
                 v.sort();
                 N::Daftar(v.into_iter().map(N::Teks).collect())
             }
-            _ => return Err(e.pos.galat(format!("'{}' hanya tersedia di program terkompilasi (clase jalan)", n))),
+            _ => {
+                return Err(e.pos.galat(format!(
+                    "'{}' hanya tersedia di program terkompilasi (clase jalan)",
+                    n
+                )))
+            }
         })
     }
 
@@ -303,7 +346,13 @@ impl Mesin {
             S::Ekspr(e) => {
                 self.nilai(e)?;
             }
-            S::Jika(c, ya, tidak) => return if self.logika(c)? { self.blok(ya) } else { self.blok(tidak) },
+            S::Jika(c, ya, tidak) => {
+                return if self.logika(c)? {
+                    self.blok(ya)
+                } else {
+                    self.blok(tidak)
+                }
+            }
             S::Cocok(n, lengan) => {
                 let v = self.nilai(n)?.to_string();
                 for (pola, aksi) in lengan {
@@ -349,7 +398,10 @@ impl Mesin {
 
     fn muat(&mut self, p: &Program) -> R<()> {
         for b in &p.bentuk {
-            self.bentuk.insert(b.nama.clone(), b.bidang.iter().map(|x| x.0.clone()).collect());
+            self.bentuk.insert(
+                b.nama.clone(),
+                b.bidang.iter().map(|x| x.0.clone()).collect(),
+            );
         }
         for f in &p.fungsi {
             self.fungsi.insert(f.nama.clone(), f.clone());
@@ -428,7 +480,10 @@ fn putaran() -> R<()> {
     let mut periksa = Pemeriksa::baru();
     periksa.repl = true;
     let mut mesin = Mesin::default();
-    mesin.acak = std::time::UNIX_EPOCH.elapsed().map_or(1, |d| d.as_nanos() as u64) | 1;
+    mesin.acak = std::time::UNIX_EPOCH
+        .elapsed()
+        .map_or(1, |d| d.as_nanos() as u64)
+        | 1;
     let mut dasar = program_dasar()?;
     periksa.periksa(&mut dasar)?;
     mesin.muat(&dasar)?;
@@ -441,7 +496,12 @@ fn putaran() -> R<()> {
             let _ = std::io::stdout().flush();
         }
         let mut baris = String::new();
-        if masuk.lock().read_line(&mut baris).map_err(|e| e.to_string())? == 0 {
+        if masuk
+            .lock()
+            .read_line(&mut baris)
+            .map_err(|e| e.to_string())?
+            == 0
+        {
             println!();
             return Ok(());
         }

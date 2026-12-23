@@ -1,0 +1,104 @@
+name: Clase CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: clase-ci-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  format-rust:
+    name: Rust auto-format
+    if: (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Format Rust sources
+        run: cargo fmt --all
+      - name: Commit formatting changes
+        run: |
+          if git diff --quiet; then
+            echo "Rust sources are already formatted."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- '*.rs'
+          git commit -m "style(rust): apply rustfmt formatting"
+          git push
+
+  rust:
+    needs: format-rust
+    if: always() && (needs.format-rust.result == 'success' || needs.format-rust.result == 'skipped')
+    name: Rust checks (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
+      - name: Run Rust tests
+        run: cargo test --all-targets
+      - name: Build release compiler
+        run: cargo build --release
+
+  native-smoke:
+    needs: format-rust
+    if: always() && (needs.format-rust.result == 'success' || needs.format-rust.result == 'skipped')
+    name: Native compiler smoke test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Clang (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y clang
+      - name: Verify Xcode tools (macOS)
+        if: runner.os == 'macOS'
+        run: xcode-select -p
+      - name: Run language program
+        run: cargo run -- jalan tests/fixtures/hello.cls
+
+  studio-tests:
+    needs: format-rust
+    if: always() && (needs.format-rust.result == 'success' || needs.format-rust.result == 'skipped')
+    name: Web Studio tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate vocabulary JSON
+        run: node -e "JSON.parse(require('node:fs').readFileSync('studio/kosakata.json', 'utf8'))"
+      - name: Run Studio unit tests
+        run: node --test tests/*.test.mjs

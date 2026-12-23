@@ -1,0 +1,556 @@
+{
+  "schema": 1,
+  "catatan": "Kamus bantu untuk menerjemahkan kata kunci alternatif menjadi kata kunci kanonis Clase. Ini bukan perubahan tata bahasa parser.",
+  "kanonis": [
+    "ruang",
+    "pakai",
+    "aset",
+    "bentuk",
+    "fungsi",
+    "kembali",
+    "tetap",
+    "ubah",
+    "jika",
+    "lain",
+    "cocok",
+    "ulang",
+    "kali",
+    "selama",
+    "benar",
+    "salah",
+    "dan",
+    "atau",
+    "bukan",
+    "hentikan",
+    "lanjut"
+  ],
+  "bahasa": {
+    "Indonesia": {
+      "ruang": [
+        "ruang"
+      ],
+      "pakai": [
+        "pakai"
+      ],
+      "aset": [
+        "aset"
+      ],
+      "bentuk": [
+        "bentuk"
+      ],
+      "fungsi": [
+        "fungsi"
+      ],
+      "kembali": [
+        "kembali"
+      ],
+      "tetap": [
+        "tetap"
+      ],
+      "ubah": [
+        "ubah"
+      ],
+      "jika": [
+        "jika"
+      ],
+      "lain": [
+        "lain"
+      ],
+      "cocok": [
+        "cocok"
+      ],
+      "ulang": [
+        "ulang"
+      ],
+      "kali": [
+        "kali"
+      ],
+      "selama": [
+        "selama"
+      ],
+      "benar": [
+        "benar"
+      ],
+      "salah": [
+        "salah"
+      ],
+      "dan": [
+        "dan"
+      ],
+      "atau": [
+        "atau"
+      ],
+      "bukan": [
+        "bukan"
+      ],
+      "hentikan": [
+        "hentikan"
+      ],
+      "lanjut": [
+        "lanjut"
+      ]
+    },
+    "English": {
+      "ruang": [
+        "space",
+        "namespace"
+      ],
+      "pakai": [
+        "use",
+        "import"
+      ],
+      "aset": [
+        "asset"
+      ],
+      "bentuk": [
+        "struct",
+        "shape"
+      ],
+      "fungsi": [
+        "function",
+        "fn"
+      ],
+      "kembali": [
+        "return"
+      ],
+      "tetap": [
+        "const",
+        "let_const"
+      ],
+      "ubah": [
+        "let",
+        "var"
+      ],
+      "jika": [
+        "if"
+      ],
+      "lain": [
+        "else"
+      ],
+      "cocok": [
+        "match",
+        "switch"
+      ],
+      "ulang": [
+        "loop"
+      ],
+      "kali": [
+        "times"
+      ],
+      "selama": [
+        "while"
+      ],
+      "benar": [
+        "true"
+      ],
+      "salah": [
+        "false"
+      ],
+      "dan": [
+        "and"
+      ],
+      "atau": [
+        "or"
+      ],
+      "bukan": [
+        "not"
+      ],
+      "hentikan": [
+        "break"
+      ],
+      "lanjut": [
+        "continue"
+      ]
+    },
+    "Jawa": {
+      "ruang": [
+        "papan"
+      ],
+      "pakai": [
+        "nganggo"
+      ],
+      "aset": [
+        "bandha"
+      ],
+      "bentuk": [
+        "wujud"
+      ],
+      "fungsi": [
+        "guna"
+      ],
+      "kembali": [
+        "bali"
+      ],
+      "tetap": [
+        "ajeg"
+      ],
+      "ubah": [
+        "owahi"
+      ],
+      "jika": [
+        "yen"
+      ],
+      "lain": [
+        "liyane"
+      ],
+      "cocok": [
+        "cocog"
+      ],
+      "ulang": [
+        "baleni"
+      ],
+      "kali": [
+        "ping"
+      ],
+      "selama": [
+        "sajrone"
+      ],
+      "benar": [
+        "bener"
+      ],
+      "salah": [
+        "salah"
+      ],
+      "dan": [
+        "lan"
+      ],
+      "atau": [
+        "utawa"
+      ],
+      "bukan": [
+        "dudu"
+      ],
+      "hentikan": [
+        "mandheg"
+      ],
+      "lanjut": [
+        "terusna"
+      ]
+    },
+    "Sunda": {
+      "ruang": [
+        "rohangan"
+      ],
+      "pakai": [
+        "anggo"
+      ],
+      "aset": [
+        "harta"
+      ],
+      "bentuk": [
+        "wangun"
+      ],
+      "fungsi": [
+        "pungsi"
+      ],
+      "kembali": [
+        "balik"
+      ],
+      "tetap": [
+        "tetep"
+      ],
+      "ubah": [
+        "robah"
+      ],
+      "jika": [
+        "lamun"
+      ],
+      "lain": [
+        "sejen"
+      ],
+      "cocok": [
+        "cocog"
+      ],
+      "ulang": [
+        "balikan"
+      ],
+      "kali": [
+        "kali"
+      ],
+      "selama": [
+        "salila"
+      ],
+      "benar": [
+        "leres"
+      ],
+      "salah": [
+        "lepat"
+      ],
+      "dan": [
+        "jeung"
+      ],
+      "atau": [
+        "atawa"
+      ],
+      "bukan": [
+        "lain"
+      ],
+      "hentikan": [
+        "eureun"
+      ],
+      "lanjut": [
+        "teruskeun"
+      ]
+    },
+    "Melayu": {
+      "ruang": [
+        "ruang"
+      ],
+      "pakai": [
+        "guna"
+      ],
+      "aset": [
+        "aset"
+      ],
+      "bentuk": [
+        "bentuk"
+      ],
+      "fungsi": [
+        "fungsi"
+      ],
+      "kembali": [
+        "kembali"
+      ],
+      "tetap": [
+        "kekal"
+      ],
+      "ubah": [
+        "ubah"
+      ],
+      "jika": [
+        "jika"
+      ],
+      "lain": [
+        "selain"
+      ],
+      "cocok": [
+        "padan"
+      ],
+      "ulang": [
+        "ulang"
+      ],
+      "kali": [
+        "kali"
+      ],
+      "selama": [
+        "selagi"
+      ],
+      "benar": [
+        "betul"
+      ],
+      "salah": [
+        "salah"
+      ],
+      "dan": [
+        "dan"
+      ],
+      "atau": [
+        "atau"
+      ],
+      "bukan": [
+        "bukan"
+      ],
+      "hentikan": [
+        "henti"
+      ],
+      "lanjut": [
+        "terus"
+      ]
+    },
+    "Minang": {
+      "ruang": [
+        "ruang"
+      ],
+      "pakai": [
+        "pakai"
+      ],
+      "aset": [
+        "harto"
+      ],
+      "bentuk": [
+        "bantuak"
+      ],
+      "fungsi": [
+        "fungsi"
+      ],
+      "kembali": [
+        "baliak"
+      ],
+      "tetap": [
+        "tatap"
+      ],
+      "ubah": [
+        "ubah"
+      ],
+      "jika": [
+        "jikok"
+      ],
+      "lain": [
+        "lain"
+      ],
+      "cocok": [
+        "cocok"
+      ],
+      "ulang": [
+        "ulang"
+      ],
+      "kali": [
+        "kali"
+      ],
+      "selama": [
+        "salamo"
+      ],
+      "benar": [
+        "bana"
+      ],
+      "salah": [
+        "salah"
+      ],
+      "dan": [
+        "jo"
+      ],
+      "atau": [
+        "atau"
+      ],
+      "bukan": [
+        "bukan"
+      ],
+      "hentikan": [
+        "baranti"
+      ],
+      "lanjut": [
+        "lanjuik"
+      ]
+    },
+    "Batak Toba": {
+      "ruang": [
+        "ruang"
+      ],
+      "pakai": [
+        "pakke"
+      ],
+      "aset": [
+        "arta"
+      ],
+      "bentuk": [
+        "rupa"
+      ],
+      "fungsi": [
+        "ulaon"
+      ],
+      "kembali": [
+        "mulak"
+      ],
+      "tetap": [
+        "tongtong"
+      ],
+      "ubah": [
+        "uba"
+      ],
+      "jika": [
+        "molo"
+      ],
+      "lain": [
+        "asing"
+      ],
+      "cocok": [
+        "jongjong"
+      ],
+      "ulang": [
+        "ulahi"
+      ],
+      "kali": [
+        "hali"
+      ],
+      "selama": [
+        "saleleng"
+      ],
+      "benar": [
+        "sintong"
+      ],
+      "salah": [
+        "sala"
+      ],
+      "dan": [
+        "dohot"
+      ],
+      "atau": [
+        "manang"
+      ],
+      "bukan": [
+        "ndang"
+      ],
+      "hentikan": [
+        "pasohot"
+      ],
+      "lanjut": [
+        "sihathon"
+      ]
+    },
+    "Betawi": {
+      "ruang": [
+        "ruangan"
+      ],
+      "pakai": [
+        "pake"
+      ],
+      "aset": [
+        "barang"
+      ],
+      "bentuk": [
+        "bentuk"
+      ],
+      "fungsi": [
+        "fungsi"
+      ],
+      "kembali": [
+        "balik"
+      ],
+      "tetap": [
+        "tetep"
+      ],
+      "ubah": [
+        "ganti"
+      ],
+      "jika": [
+        "kalo"
+      ],
+      "lain": [
+        "kagak"
+      ],
+      "cocok": [
+        "cocok"
+      ],
+      "ulang": [
+        "ulang"
+      ],
+      "kali": [
+        "kali"
+      ],
+      "selama": [
+        "selama"
+      ],
+      "benar": [
+        "bener"
+      ],
+      "salah": [
+        "salah"
+      ],
+      "dan": [
+        "ama"
+      ],
+      "atau": [
+        "apa"
+      ],
+      "bukan": [
+        "bukan"
+      ],
+      "hentikan": [
+        "berenti"
+      ],
+      "lanjut": [
+        "lanjutin"
+      ]
+    }
+  }
+}

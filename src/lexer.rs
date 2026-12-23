@@ -22,8 +22,27 @@ pub struct Token {
 }
 
 pub const KATA_KUNCI: [&str; 21] = [
-    "ruang", "pakai", "aset", "muat_aset", "bentuk", "fungsi", "kembali", "tetap", "ubah", "jika",
-    "lain", "cocok", "ulang", "kali", "selama", "benar", "salah", "dan", "atau", "bukan", "hentikan",
+    "ruang",
+    "pakai",
+    "aset",
+    "muat_aset",
+    "bentuk",
+    "fungsi",
+    "kembali",
+    "tetap",
+    "ubah",
+    "jika",
+    "lain",
+    "cocok",
+    "ulang",
+    "kali",
+    "selama",
+    "benar",
+    "salah",
+    "dan",
+    "atau",
+    "bukan",
+    "hentikan",
 ];
 
 const SIMBOL: [&str; 24] = [
@@ -64,7 +83,13 @@ pub fn pindai(sumber: &str) -> Result<Vec<Token>, (u32, String)> {
                 i += 1;
             }
             if i == awal {
-                return Err((baris, format!("nama hanya boleh huruf ASCII, angka, dan _ (ditemukan '{}')", ch)));
+                return Err((
+                    baris,
+                    format!(
+                        "nama hanya boleh huruf ASCII, angka, dan _ (ditemukan '{}')",
+                        ch
+                    ),
+                ));
             }
             let s: String = c[awal..i].iter().collect();
             if s == "lanjut" {
@@ -80,7 +105,9 @@ pub fn pindai(sumber: &str) -> Result<Vec<Token>, (u32, String)> {
             let mut s = String::new();
             loop {
                 match c.get(i) {
-                    None | Some('\n') => return Err((baris, "teks belum ditutup dengan \"".into())),
+                    None | Some('\n') => {
+                        return Err((baris, "teks belum ditutup dengan \"".into()))
+                    }
                     Some('"') => break,
                     Some('\\') => {
                         i += 1;
@@ -111,12 +138,22 @@ pub fn pindai(sumber: &str) -> Result<Vec<Token>, (u32, String)> {
         };
         // ';' hanya pemisah opsional
         if t != Tok::Sim(";") {
-            hasil.push(Token { t, baris, spasi, baru });
+            hasil.push(Token {
+                t,
+                baris,
+                spasi,
+                baru,
+            });
         }
         spasi = false;
         baru = false;
     }
-    hasil.push(Token { t: Tok::Akhir, baris, spasi: true, baru: true });
+    hasil.push(Token {
+        t: Tok::Akhir,
+        baris,
+        spasi: true,
+        baru: true,
+    });
     Ok(hasil)
 }
 
@@ -128,7 +165,9 @@ fn angka(c: &[char], i: &mut usize) -> Result<Tok, String> {
             *i += 1;
         }
         let s: String = c[awal..*i].iter().collect();
-        return i64::from_str_radix(&s, 16).map(Tok::Angka).map_err(|_| "angka heksa tidak valid".into());
+        return i64::from_str_radix(&s, 16)
+            .map(Tok::Angka)
+            .map_err(|_| "angka heksa tidak valid".into());
     }
     let mut s = String::new();
     let mut pecahan = false;
@@ -145,8 +184,47 @@ fn angka(c: &[char], i: &mut usize) -> Result<Tok, String> {
         *i += 1;
     }
     if pecahan {
-        s.parse().map(Tok::Desimal).map_err(|_| "desimal tidak valid".into())
+        s.parse()
+            .map(Tok::Desimal)
+            .map_err(|_| "desimal tidak valid".into())
     } else {
-        s.parse().map(Tok::Angka).map_err(|_| "angka terlalu besar".into())
+        s.parse()
+            .map(Tok::Angka)
+            .map_err(|_| "angka terlalu besar".into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{pindai, Tok};
+
+    #[test]
+    fn memindai_kata_kunci_dan_nama() {
+        let t = pindai("ubah nilai :: Angka = 12").unwrap();
+        assert_eq!(t[0].t, Tok::Kunci("ubah"));
+        assert_eq!(t[1].t, Tok::Nama("nilai".into()));
+        assert_eq!(t[2].t, Tok::Sim("::"));
+        assert_eq!(t[3].t, Tok::Nama("Angka".into()));
+        assert_eq!(t[5].t, Tok::Angka(12));
+    }
+
+    #[test]
+    fn memindai_string_escape_dan_komentar() {
+        let t = pindai("cetak(\"baris\\nkedua\") // komentar\n").unwrap();
+        assert_eq!(t[2].t, Tok::Teks("baris\nkedua".into()));
+        assert_eq!(t[3].t, Tok::Sim(")"));
+        assert_eq!(t[3].baris, 1);
+    }
+
+    #[test]
+    fn memindai_angka_heksa_dan_desimal() {
+        let t = pindai("0xFF 12.5").unwrap();
+        assert_eq!(t[0].t, Tok::Angka(255));
+        assert_eq!(t[1].t, Tok::Desimal(12.5));
+    }
+
+    #[test]
+    fn menolak_karakter_tidak_dikenal() {
+        assert!(pindai("cetak(@)").is_err());
     }
 }
