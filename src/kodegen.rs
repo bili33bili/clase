@@ -109,7 +109,9 @@ impl Gen<'_> {
     fn punya_daftar(&self, t: &Tipe) -> bool {
         match t {
             Tipe::Daftar(_) => true,
-            Tipe::Bentuk(n) => self.periksa.bentuk[n].iter().any(|(_, x)| self.punya_daftar(x)),
+            Tipe::Bentuk(n) => self.periksa.bentuk[n]
+                .iter()
+                .any(|(_, x)| self.punya_daftar(x)),
             _ => false,
         }
     }
@@ -144,7 +146,9 @@ impl Gen<'_> {
             E::Nama(n) => format!("u_{}", n),
             E::Daftar(v) => {
                 self.catat(&e.tipe);
-                let Tipe::Daftar(x) = &e.tipe else { unreachable!() };
+                let Tipe::Daftar(x) = &e.tipe else {
+                    unreachable!()
+                };
                 let mut s = format!("cl_daftar(sizeof({}))", tc(x));
                 for a in v {
                     s = format!("cl_dorong_{}({}, {})", sandi(&e.tipe), s, self.nilai(a));
@@ -196,7 +200,9 @@ impl Gen<'_> {
         match n {
             "cetak" => format!("cl_cetak({})", self.ke_teks(&arg[0])),
             "teks" => self.ke_teks(&arg[0]),
-            "angka" | "desimal" => format!("cl_{}_{}({})", n, sandi(&arg[0].tipe), self.expr(&arg[0])),
+            "angka" | "desimal" => {
+                format!("cl_{}_{}({})", n, sandi(&arg[0].tipe), self.expr(&arg[0]))
+            }
             "panjang" => {
                 let s = self.expr(&arg[0]);
                 match arg[0].tipe {
@@ -208,7 +214,12 @@ impl Gen<'_> {
             "tambah" => {
                 let l = self.expr(&arg[0]);
                 self.catat(&arg[0].tipe);
-                format!("cl_dorong_{}({}, {})", sandi(&arg[0].tipe), l, self.nilai(&arg[1]))
+                format!(
+                    "cl_dorong_{}({}, {})",
+                    sandi(&arg[0].tipe),
+                    l,
+                    self.nilai(&arg[1])
+                )
             }
             "web_rute" | "web_layani" => {
                 let geser = if n == "web_layani" { 1 } else { 0 };
@@ -241,7 +252,9 @@ impl Gen<'_> {
 
     fn stmt(&mut self, s: &Stmt, global: bool, out: &mut String) {
         match &s.k {
-            S::Deklarasi { nama, tipe, nilai, .. } => {
+            S::Deklarasi {
+                nama, tipe, nilai, ..
+            } => {
                 self.catat(tipe);
                 let v = self.nilai(nilai);
                 if global {
@@ -249,7 +262,16 @@ impl Gen<'_> {
                 } else {
                     // lewat variabel sementara agar `ubah x = x + 1` pada bayangan tetap benar
                     self.n += 1;
-                    let _ = writeln!(out, "{} t{} = {};\n{} u_{} = t{};", tc(tipe), self.n, v, tc(tipe), nama, self.n);
+                    let _ = writeln!(
+                        out,
+                        "{} t{} = {};\n{} u_{} = t{};",
+                        tc(tipe),
+                        self.n,
+                        v,
+                        tc(tipe),
+                        nama,
+                        self.n
+                    );
                 }
             }
             S::Ubah(t, v) => {
@@ -273,10 +295,20 @@ impl Gen<'_> {
                 let t = self.n;
                 let v = self.expr(n);
                 // flag, bukan switch, agar `hentikan` mengenai perulangan luar
-                let _ = writeln!(out, "{{ {} t{} = {}; bool s{} = false; (void)t{};", tc(&n.tipe), t, v, t, t);
+                let _ = writeln!(
+                    out,
+                    "{{ {} t{} = {}; bool s{} = false; (void)t{};",
+                    tc(&n.tipe),
+                    t,
+                    v,
+                    t,
+                    t
+                );
                 for (pola, aksi) in lengan {
                     let syarat = match pola {
-                        Some(p) if n.tipe == Tipe::Teks => format!("cl_sama(t{}, {})", t, self.expr(p)),
+                        Some(p) if n.tipe == Tipe::Teks => {
+                            format!("cl_sama(t{}, {})", t, self.expr(p))
+                        }
                         Some(p) => format!("t{} == {}", t, self.expr(p)),
                         None => "true".into(),
                     };
@@ -291,7 +323,10 @@ impl Gen<'_> {
                 self.n += 1;
                 let t = self.n;
                 let v = self.expr(n);
-                let _ = writeln!(out, "for (int64_t i{t} = 0, n{t} = {v}; i{t} < n{t}; i{t}++) {{");
+                let _ = writeln!(
+                    out,
+                    "for (int64_t i{t} = 0, n{t} = {v}; i{t} < n{t}; i{t}++) {{"
+                );
                 self.blok(b, out);
                 out.push_str("}\n");
             }
@@ -317,7 +352,11 @@ impl Gen<'_> {
             Tipe::Biner => "(CBiner){(const unsigned char *)\"\", 0}".into(),
             Tipe::Daftar(x) => format!("cl_daftar(sizeof({}))", tc(x)),
             Tipe::Bentuk(n) => {
-                let v: Vec<String> = self.periksa.bentuk[n].clone().iter().map(|x| self.nol(&x.1)).collect();
+                let v: Vec<String> = self.periksa.bentuk[n]
+                    .clone()
+                    .iter()
+                    .map(|x| self.nol(&x.1))
+                    .collect();
                 format!("(B_{}){{{}}}", n, v.join(", "))
             }
             _ => "0".into(),
@@ -329,12 +368,23 @@ impl Gen<'_> {
         let (mut proto, mut isi) = (String::new(), String::new());
         for t in self.pakai.clone() {
             let (s, c) = (sandi(&t), tc(&t));
-            let _ = writeln!(proto, "static CTeks cl_ts_{s}({c});\nstatic {c} cl_salin_{s}({c});");
+            let _ = writeln!(
+                proto,
+                "static CTeks cl_ts_{s}({c});\nstatic {c} cl_salin_{s}({c});"
+            );
             match &t {
                 Tipe::Daftar(x) => {
                     let (xs, xc) = (sandi(x), tc(x));
-                    let kutip = if **x == Tipe::Teks { ("cl_bufs(&b, \"\\\"\");", "cl_bufs(&b, \"\\\"\");") } else { ("", "") };
-                    let salin = if self.punya_daftar(x) { format!("cl_salin_{}(v)", xs) } else { "v".into() };
+                    let kutip = if **x == Tipe::Teks {
+                        ("cl_bufs(&b, \"\\\"\");", "cl_bufs(&b, \"\\\"\");")
+                    } else {
+                        ("", "")
+                    };
+                    let salin = if self.punya_daftar(x) {
+                        format!("cl_salin_{}(v)", xs)
+                    } else {
+                        "v".into()
+                    };
                     let _ = writeln!(proto, "static CDaftar *cl_dorong_{s}(CDaftar *, {xc});");
                     let _ = writeln!(isi, "static CDaftar *cl_dorong_{s}(CDaftar *l, {xc} v) {{ cl_tambah(l, &v); return l; }}");
                     let _ = writeln!(isi, "static CTeks cl_ts_{s}(CDaftar *l) {{ CBuf b = {{0}}; cl_bufs(&b, \"[\");\nfor (int64_t i = 0; i < l->n; i++) {{ if (i) cl_bufs(&b, \", \"); {}cl_bufs(&b, cl_ts_{xs}((({xc} *)l->d)[i])); {} }}\ncl_bufs(&b, \"]\"); return b.d; }}", kutip.0, kutip.1);
@@ -342,9 +392,17 @@ impl Gen<'_> {
                 }
                 Tipe::Bentuk(n) => {
                     let bidang = self.periksa.bentuk[n].clone();
-                    let _ = write!(isi, "static CTeks cl_ts_{s}({c} v) {{ CBuf b = {{0}}; cl_bufs(&b, \"{n}(\");\n");
+                    let _ = write!(
+                        isi,
+                        "static CTeks cl_ts_{s}({c} v) {{ CBuf b = {{0}}; cl_bufs(&b, \"{n}(\");\n"
+                    );
                     for (i, (f, ft)) in bidang.iter().enumerate() {
-                        let _ = writeln!(isi, "cl_bufs(&b, \"{}{f}: \"); cl_bufs(&b, cl_ts_{}(v.m_{f}));", if i > 0 { ", " } else { "" }, sandi(ft));
+                        let _ = writeln!(
+                            isi,
+                            "cl_bufs(&b, \"{}{f}: \"); cl_bufs(&b, cl_ts_{}(v.m_{f}));",
+                            if i > 0 { ", " } else { "" },
+                            sandi(ft)
+                        );
                     }
                     isi.push_str("cl_bufs(&b, \")\"); return b.d; }\n");
                     let _ = write!(isi, "static {c} cl_salin_{s}({c} v) {{\n");
@@ -380,7 +438,11 @@ fn urut_bentuk(n: &str, p: &Pemeriksa, sudah: &mut BTreeSet<String>, out: &mut S
 }
 
 pub fn hasilkan(p: &Program, periksa: &Pemeriksa, web: &[AsetWeb]) -> Result<String, String> {
-    let mut g = Gen { periksa, pakai: BTreeSet::new(), n: 0 };
+    let mut g = Gen {
+        periksa,
+        pakai: BTreeSet::new(),
+        n: 0,
+    };
 
     let mut bentuk = String::new();
     let mut nama: Vec<&String> = periksa.bentuk.keys().collect();
@@ -392,9 +454,15 @@ pub fn hasilkan(p: &Program, periksa: &Pemeriksa, web: &[AsetWeb]) -> Result<Str
 
     let mut data = String::new();
     for a in &p.aset {
-        let isi = std::fs::read(&a.jalur).map_err(|e| a.pos.galat(format!("aset {}: {}", a.jalur.display(), e)))?;
+        let isi = std::fs::read(&a.jalur)
+            .map_err(|e| a.pos.galat(format!("aset {}: {}", a.jalur.display(), e)))?;
         larik(&format!("A_{}", a.nama), &isi, &mut data);
-        let _ = writeln!(data, "static const CBiner u_{n} = {{ A_{n}, {} }};", isi.len(), n = a.nama);
+        let _ = writeln!(
+            data,
+            "static const CBiner u_{n} = {{ A_{n}, {} }};",
+            isi.len(),
+            n = a.nama
+        );
     }
     for (i, a) in web.iter().enumerate() {
         larik(&format!("W_{}", i), &a.isi, &mut data);
@@ -419,8 +487,21 @@ pub fn hasilkan(p: &Program, periksa: &Pemeriksa, web: &[AsetWeb]) -> Result<Str
             g.catat(t);
         }
         g.catat(&f.hasil);
-        let param: Vec<String> = f.param.iter().map(|(n, t)| format!("{} u_{}", tc(t), n)).collect();
-        let kepala = format!("static {} f_{}({})", tc(&f.hasil), f.nama, if param.is_empty() { "void".into() } else { param.join(", ") });
+        let param: Vec<String> = f
+            .param
+            .iter()
+            .map(|(n, t)| format!("{} u_{}", tc(t), n))
+            .collect();
+        let kepala = format!(
+            "static {} f_{}({})",
+            tc(&f.hasil),
+            f.nama,
+            if param.is_empty() {
+                "void".into()
+            } else {
+                param.join(", ")
+            }
+        );
         let _ = writeln!(proto, "{};", kepala);
         let _ = writeln!(fungsi, "{} {{", kepala);
         g.blok(&f.badan, &mut fungsi);
@@ -439,7 +520,14 @@ pub fn hasilkan(p: &Program, periksa: &Pemeriksa, web: &[AsetWeb]) -> Result<Str
 
     let mut daftar_web = String::new();
     for (i, a) in web.iter().enumerate() {
-        let _ = writeln!(daftar_web, "cl_web_rute({}, W_{}, {}, \"{}\");", teks_c(&a.rute), i, a.isi.len(), mime(&a.rute));
+        let _ = writeln!(
+            daftar_web,
+            "cl_web_rute({}, W_{}, {}, \"{}\");",
+            teks_c(&a.rute),
+            i,
+            a.isi.len(),
+            mime(&a.rute)
+        );
     }
 
     let (proto_bantu, bantu) = g.bantu();

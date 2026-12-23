@@ -22,8 +22,27 @@ pub struct Token {
 }
 
 pub const KATA_KUNCI: [&str; 21] = [
-    "ruang", "pakai", "aset", "muat_aset", "bentuk", "fungsi", "kembali", "tetap", "ubah", "jika",
-    "lain", "cocok", "ulang", "kali", "selama", "benar", "salah", "dan", "atau", "bukan", "hentikan",
+    "ruang",
+    "pakai",
+    "aset",
+    "muat_aset",
+    "bentuk",
+    "fungsi",
+    "kembali",
+    "tetap",
+    "ubah",
+    "jika",
+    "lain",
+    "cocok",
+    "ulang",
+    "kali",
+    "selama",
+    "benar",
+    "salah",
+    "dan",
+    "atau",
+    "bukan",
+    "hentikan",
 ];
 
 const SIMBOL: [&str; 24] = [
@@ -64,7 +83,13 @@ pub fn pindai(sumber: &str) -> Result<Vec<Token>, (u32, String)> {
                 i += 1;
             }
             if i == awal {
-                return Err((baris, format!("nama hanya boleh huruf ASCII, angka, dan _ (ditemukan '{}')", ch)));
+                return Err((
+                    baris,
+                    format!(
+                        "nama hanya boleh huruf ASCII, angka, dan _ (ditemukan '{}')",
+                        ch
+                    ),
+                ));
             }
             let s: String = c[awal..i].iter().collect();
             if s == "lanjut" {
@@ -80,7 +105,9 @@ pub fn pindai(sumber: &str) -> Result<Vec<Token>, (u32, String)> {
             let mut s = String::new();
             loop {
                 match c.get(i) {
-                    None | Some('\n') => return Err((baris, "teks belum ditutup dengan \"".into())),
+                    None | Some('\n') => {
+                        return Err((baris, "teks belum ditutup dengan \"".into()))
+                    }
                     Some('"') => break,
                     Some('\\') => {
                         i += 1;
@@ -111,12 +138,22 @@ pub fn pindai(sumber: &str) -> Result<Vec<Token>, (u32, String)> {
         };
         // ';' hanya pemisah opsional
         if t != Tok::Sim(";") {
-            hasil.push(Token { t, baris, spasi, baru });
+            hasil.push(Token {
+                t,
+                baris,
+                spasi,
+                baru,
+            });
         }
         spasi = false;
         baru = false;
     }
-    hasil.push(Token { t: Tok::Akhir, baris, spasi: true, baru: true });
+    hasil.push(Token {
+        t: Tok::Akhir,
+        baris,
+        spasi: true,
+        baru: true,
+    });
     Ok(hasil)
 }
 
@@ -128,7 +165,9 @@ fn angka(c: &[char], i: &mut usize) -> Result<Tok, String> {
             *i += 1;
         }
         let s: String = c[awal..*i].iter().collect();
-        return i64::from_str_radix(&s, 16).map(Tok::Angka).map_err(|_| "angka heksa tidak valid".into());
+        return i64::from_str_radix(&s, 16)
+            .map(Tok::Angka)
+            .map_err(|_| "angka heksa tidak valid".into());
     }
     let mut s = String::new();
     let mut pecahan = false;
@@ -145,9 +184,13 @@ fn angka(c: &[char], i: &mut usize) -> Result<Tok, String> {
         *i += 1;
     }
     if pecahan {
-        s.parse().map(Tok::Desimal).map_err(|_| "desimal tidak valid".into())
+        s.parse()
+            .map(Tok::Desimal)
+            .map_err(|_| "desimal tidak valid".into())
     } else {
-        s.parse().map(Tok::Angka).map_err(|_| "angka terlalu besar".into())
+        s.parse()
+            .map(Tok::Angka)
+            .map_err(|_| "angka terlalu besar".into())
     }
 }
 

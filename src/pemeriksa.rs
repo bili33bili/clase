@@ -56,7 +56,16 @@ fn bawaan(n: &str) -> Option<(Vec<Tipe>, Tipe)> {
     })
 }
 
-const BAWAAN_KHUSUS: [&str; 8] = ["cetak", "teks", "angka", "desimal", "panjang", "tambah", "web_rute", "web_layani"];
+const BAWAAN_KHUSUS: [&str; 8] = [
+    "cetak",
+    "teks",
+    "angka",
+    "desimal",
+    "panjang",
+    "tambah",
+    "web_rute",
+    "web_layani",
+];
 
 fn paksa(e: &mut Expr, target: &Tipe) -> R<()> {
     if &e.tipe == target {
@@ -64,21 +73,39 @@ fn paksa(e: &mut Expr, target: &Tipe) -> R<()> {
     }
     if e.tipe == A && *target == D {
         let pos = e.pos.clone();
-        let lama = std::mem::replace(e, Expr { k: E::Logika(false), pos, tipe: D });
+        let lama = std::mem::replace(
+            e,
+            Expr {
+                k: E::Logika(false),
+                pos,
+                tipe: D,
+            },
+        );
         e.k = E::Panggil("desimal".into(), vec![lama]);
         return Ok(());
     }
-    Err(e.pos.galat(format!("tipe tidak cocok: diharapkan {}, ditemukan {}", target, e.tipe)))
+    Err(e.pos.galat(format!(
+        "tipe tidak cocok: diharapkan {}, ditemukan {}",
+        target, e.tipe
+    )))
 }
 
 impl Pemeriksa {
     pub fn baru() -> Self {
-        Pemeriksa { cakupan: vec![HashMap::new()], ..Default::default() }
+        Pemeriksa {
+            cakupan: vec![HashMap::new()],
+            ..Default::default()
+        }
     }
 
     pub fn periksa(&mut self, p: &mut Program) -> R<()> {
         for b in &p.bentuk {
-            if self.bentuk.insert(b.nama.clone(), b.bidang.clone()).is_some() || self.fungsi.contains_key(&b.nama) {
+            if self
+                .bentuk
+                .insert(b.nama.clone(), b.bidang.clone())
+                .is_some()
+                || self.fungsi.contains_key(&b.nama)
+            {
                 return Err(b.pos.galat(format!("bentuk '{}' sudah ada", b.nama)));
             }
         }
@@ -94,24 +121,40 @@ impl Pemeriksa {
                 self.tipe_sah(t, &b.pos, false)?;
             }
             if self.memuat_diri(&b.nama, &b.nama, &mut HashSet::new()) {
-                return Err(b.pos.galat(format!("bentuk '{}' memuat dirinya sendiri (pakai Daftar[{}])", b.nama, b.nama)));
+                return Err(b.pos.galat(format!(
+                    "bentuk '{}' memuat dirinya sendiri (pakai Daftar[{}])",
+                    b.nama, b.nama
+                )));
             }
         }
         for f in &p.fungsi {
-            if bawaan(&f.nama).is_some() || BAWAAN_KHUSUS.contains(&f.nama.as_str()) || self.bentuk.contains_key(&f.nama) {
-                return Err(f.pos.galat(format!("nama '{}' sudah dipakai bawaan atau bentuk", f.nama)));
+            if bawaan(&f.nama).is_some()
+                || BAWAAN_KHUSUS.contains(&f.nama.as_str())
+                || self.bentuk.contains_key(&f.nama)
+            {
+                return Err(f.pos.galat(format!(
+                    "nama '{}' sudah dipakai bawaan atau bentuk",
+                    f.nama
+                )));
             }
             for (_, t) in &f.param {
                 self.tipe_sah(t, &f.pos, false)?;
             }
             self.tipe_sah(&f.hasil, &f.pos, true)?;
-            let tanda = (f.param.iter().map(|x| x.1.clone()).collect(), f.hasil.clone());
+            let tanda = (
+                f.param.iter().map(|x| x.1.clone()).collect(),
+                f.hasil.clone(),
+            );
             if self.fungsi.insert(f.nama.clone(), tanda).is_some() && !self.repl {
                 return Err(f.pos.galat(format!("fungsi '{}' sudah ada", f.nama)));
             }
         }
         for a in &p.aset {
-            if self.cakupan[0].insert(a.nama.clone(), (BIN, false, a.nama.clone())).is_some() && !self.repl {
+            if self.cakupan[0]
+                .insert(a.nama.clone(), (BIN, false, a.nama.clone()))
+                .is_some()
+                && !self.repl
+            {
                 return Err(a.pos.galat(format!("nama aset '{}' sudah dipakai", a.nama)));
             }
         }
@@ -121,7 +164,10 @@ impl Pemeriksa {
         for f in &mut p.fungsi {
             let mut lingkup = HashMap::new();
             for (n, t) in &f.param {
-                if lingkup.insert(n.clone(), (t.clone(), false, n.clone())).is_some() {
+                if lingkup
+                    .insert(n.clone(), (t.clone(), false, n.clone()))
+                    .is_some()
+                {
                     return Err(f.pos.galat(format!("parameter '{}' ganda", n)));
                 }
             }
@@ -133,12 +179,17 @@ impl Pemeriksa {
             self.hasil_fungsi = None;
             self.cakupan.pop();
             if f.hasil != K && !selalu_kembali(&f.badan) {
-                return Err(f.pos.galat(format!("fungsi '{}' tidak selalu mengembalikan {}", f.nama, f.hasil)));
+                return Err(f.pos.galat(format!(
+                    "fungsi '{}' tidak selalu mengembalikan {}",
+                    f.nama, f.hasil
+                )));
             }
         }
         if let Some(f) = p.fungsi.iter().find(|f| f.nama == "utama") {
             if !f.param.is_empty() || f.hasil != K {
-                return Err(f.pos.galat("fungsi utama() tidak boleh punya parameter atau nilai kembali"));
+                return Err(f
+                    .pos
+                    .galat("fungsi utama() tidak boleh punya parameter atau nilai kembali"));
             }
         }
         Ok(())
@@ -147,7 +198,9 @@ impl Pemeriksa {
     fn memuat_diri(&self, awal: &str, kini: &str, lihat: &mut HashSet<String>) -> bool {
         self.bentuk.get(kini).map_or(false, |b| {
             b.iter().any(|(_, t)| match t {
-                Tipe::Bentuk(n) => n == awal || (lihat.insert(n.clone()) && self.memuat_diri(awal, n, lihat)),
+                Tipe::Bentuk(n) => {
+                    n == awal || (lihat.insert(n.clone()) && self.memuat_diri(awal, n, lihat))
+                }
                 _ => false,
             })
         })
@@ -157,7 +210,9 @@ impl Pemeriksa {
         match t {
             Tipe::Kosong if !boleh_kosong => Err(pos.galat("tipe Kosong hanya untuk hasil fungsi")),
             Tipe::Daftar(x) => self.tipe_sah(x, pos, false),
-            Tipe::Bentuk(n) if !self.bentuk.contains_key(n) => Err(pos.galat(format!("tipe '{}' tidak dikenal", n))),
+            Tipe::Bentuk(n) if !self.bentuk.contains_key(n) => {
+                Err(pos.galat(format!("tipe '{}' tidak dikenal", n)))
+            }
             _ => Ok(()),
         }
     }
@@ -189,15 +244,27 @@ impl Pemeriksa {
     fn pastikan_boleh_ubah(&self, e: &Expr) -> R<()> {
         match &e.k {
             E::Nama(n) => {
-                if self.cakupan.iter().rev().flat_map(|c| c.values()).find(|v| v.2 == *n).map_or(false, |v| v.1) {
+                if self
+                    .cakupan
+                    .iter()
+                    .rev()
+                    .flat_map(|c| c.values())
+                    .find(|v| v.2 == *n)
+                    .map_or(false, |v| v.1)
+                {
                     Ok(())
                 } else {
                     let asli = n.split('$').next().unwrap_or(n);
-                    Err(e.pos.galat(format!("'{}' tidak boleh diubah (tetap/parameter); deklarasikan dengan 'ubah'", asli)))
+                    Err(e.pos.galat(format!(
+                        "'{}' tidak boleh diubah (tetap/parameter); deklarasikan dengan 'ubah'",
+                        asli
+                    )))
                 }
             }
             E::Indeks(a, _) | E::Bidang(a, _) => self.pastikan_boleh_ubah(a),
-            _ => Err(e.pos.galat("hanya variabel, elemen daftar, atau bidang yang bisa diubah")),
+            _ => Err(e
+                .pos
+                .galat("hanya variabel, elemen daftar, atau bidang yang bisa diubah")),
         }
     }
 
@@ -209,7 +276,12 @@ impl Pemeriksa {
     fn pernyataan(&mut self, s: &mut Stmt) -> R<()> {
         let pos = s.pos.clone();
         match &mut s.k {
-            S::Deklarasi { nama, tetap, tipe, nilai } => {
+            S::Deklarasi {
+                nama,
+                tetap,
+                tipe,
+                nilai,
+            } => {
                 self.tipe_sah(tipe, &pos, false)?;
                 self.harus(nilai, tipe)?;
                 let global = self.cakupan.len() == 1;
@@ -222,7 +294,10 @@ impl Pemeriksa {
                     self.nomor += 1;
                     *nama = format!("{}${}", asli, self.nomor);
                 }
-                self.cakupan.last_mut().unwrap().insert(asli, (tipe.clone(), !*tetap, nama.clone()));
+                self.cakupan
+                    .last_mut()
+                    .unwrap()
+                    .insert(asli, (tipe.clone(), !*tetap, nama.clone()));
             }
             S::Ubah(t, v) => {
                 let tt = self.expr(t, None)?;
@@ -250,7 +325,9 @@ impl Pemeriksa {
                             _ => false,
                         };
                         if !literal {
-                            return Err(p.pos.galat("pola cocok harus berupa nilai literal atau _"));
+                            return Err(p
+                                .pos
+                                .galat("pola cocok harus berupa nilai literal atau _"));
                         }
                         self.harus(p, &t)?;
                     }
@@ -266,7 +343,10 @@ impl Pemeriksa {
                 self.badan_loop(b)?;
             }
             S::Kembali(v) => {
-                let h = self.hasil_fungsi.clone().ok_or_else(|| pos.galat("'kembali' hanya di dalam fungsi"))?;
+                let h = self
+                    .hasil_fungsi
+                    .clone()
+                    .ok_or_else(|| pos.galat("'kembali' hanya di dalam fungsi"))?;
                 match v {
                     Some(e) if h != K => self.harus(e, &h)?,
                     None if h == K => {}
@@ -290,7 +370,9 @@ impl Pemeriksa {
             E::Teks(_) => T,
             E::Logika(_) => L,
             E::Nama(n) => {
-                let v = self.cari(n).ok_or_else(|| pos.galat(format!("'{}' belum dideklarasikan", n)))?;
+                let v = self
+                    .cari(n)
+                    .ok_or_else(|| pos.galat(format!("'{}' belum dideklarasikan", n)))?;
                 let (t, hasil) = (v.0.clone(), v.2.clone());
                 *n = hasil;
                 t
@@ -315,7 +397,11 @@ impl Pemeriksa {
                 let t = self.expr(x, None)?;
                 match (*op, &t) {
                     ("-", Tipe::Angka) | ("-", Tipe::Desimal) | ("bukan", Tipe::Logika) => t,
-                    _ => return Err(pos.galat(format!("operator '{}' tidak berlaku untuk {}", op, t))),
+                    _ => {
+                        return Err(
+                            pos.galat(format!("operator '{}' tidak berlaku untuk {}", op, t))
+                        )
+                    }
                 }
             }
             E::Biner(op, a, b) => {
@@ -328,7 +414,8 @@ impl Pemeriksa {
                     y = D;
                 }
                 let angka = x == y && (x == A || x == D);
-                let primitif = |t: &Tipe| matches!(t, Tipe::Angka | Tipe::Desimal | Tipe::Teks | Tipe::Logika);
+                let primitif =
+                    |t: &Tipe| matches!(t, Tipe::Angka | Tipe::Desimal | Tipe::Teks | Tipe::Logika);
                 match *op {
                     "+" if (x == T && primitif(&y)) || (y == T && primitif(&x)) => T,
                     "+" | "-" | "*" | "/" if angka => x,
@@ -336,7 +423,12 @@ impl Pemeriksa {
                     "<" | "<=" | ">" | ">=" if angka => L,
                     "==" | "!=" if x == y && primitif(&x) => L,
                     "dan" | "atau" if x == L && y == L => L,
-                    _ => return Err(pos.galat(format!("operator '{}' tidak berlaku untuk {} dan {}", op, x, y))),
+                    _ => {
+                        return Err(pos.galat(format!(
+                            "operator '{}' tidak berlaku untuk {} dan {}",
+                            op, x, y
+                        )))
+                    }
                 }
             }
             E::Indeks(a, i) => {
@@ -375,7 +467,10 @@ impl Pemeriksa {
             }
         };
         let tanda = if let Some(b) = self.bentuk.get(n) {
-            Some((b.iter().map(|x| x.1.clone()).collect(), Tipe::Bentuk(n.to_string())))
+            Some((
+                b.iter().map(|x| x.1.clone()).collect(),
+                Tipe::Bentuk(n.to_string()),
+            ))
         } else {
             self.fungsi.get(n).cloned().or_else(|| bawaan(n))
         };
