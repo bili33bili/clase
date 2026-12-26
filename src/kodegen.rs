@@ -6,6 +6,7 @@ use std::fmt::Write;
 
 const RUNTIME: &str = include_str!("runtime/clase_rt.c");
 const RUNTIME_GAME: &str = include_str!("runtime/game_rt.c");
+const RUNTIME_APL: &str = include_str!("runtime/aplikasi_rt.c");
 
 pub struct AsetWeb {
     pub rute: String,
@@ -85,6 +86,8 @@ struct Gen<'a> {
     /// tipe majemuk yang butuh fungsi bantu
     pakai: BTreeSet<Tipe>,
     n: u32,
+    /// fungsi berisi `coba`: variabel lokal harus volatile (aturan setjmp)
+    volatil: bool,
 }
 
 impl Gen<'_> {
@@ -249,13 +252,15 @@ impl Gen<'_> {
                 } else {
                     // lewat variabel sementara agar `ubah x = x + 1` pada bayangan tetap benar
                     self.n += 1;
-                    let _ = writeln!(out, "{} t{} = {};\n{} u_{} = t{};", tc(tipe), self.n, v, tc(tipe), nama, self.n);
+                    let _ = writeln!(out, "{} t{} = {};\n{}{} u_{} = t{};", tc(tipe), self.n, v, tc(tipe), if self.volatil { " volatile" } else { "" }, nama, self.n);
                 }
             }
             S::Ubah(t, v) => {
-                let v = self.nilai(v);
+                // nilai dihitung dulu: ia boleh memperbesar daftar yang menjadi tujuan
+                self.n += 1;
+                let (n, jenis, v) = (self.n, tc(&t.tipe), self.nilai(v));
                 let t = self.expr(t);
-                let _ = writeln!(out, "{} = {};", t, v);
+                let _ = writeln!(out, "{{ {jenis} t{n} = {v}; {t} = t{n}; }}");
             }
             S::Ekspr(e) => {
                 let v = self.expr(e);
@@ -306,6 +311,27 @@ impl Gen<'_> {
                 }
                 None => out.push_str("return;\n"),
             },
+            S::Latar(e) => {
+                if let E::Panggil(n, arg) = &e.k {
+                    out.push_str("{\n");
+                    let mut nama = Vec::new();
+                    for a in arg {
+                        self.n += 1;
+                        let v = self.nilai(a);
+                        let _ = writeln!(out, "{} t{} = {};", tc(&a.tipe), self.n, v);
+                        nama.push(format!("t{}", self.n));
+                    }
+                    let _ = writeln!(out, "int mode = cl_latar();\nif (mode) {{ f_{}({}); cl_latar_selesai(mode); }}\n}}", n, nama.join(", "));
+                }
+            }
+            S::Coba(badan, nama, tangani) => {
+                out.push_str("if (setjmp(cl_lompat[cl_coba_masuk()]) == 0) {\n");
+                self.blok(badan, out);
+                out.push_str("cl_nlompat--;\n} else {\n");
+                let _ = writeln!(out, "CTeks{} u_{} = cl_salin_teks(cl_pesan, strlen(cl_pesan));", if self.volatil { " volatile" } else { "" }, nama);
+                self.blok(tangani, out);
+                out.push_str("}\n");
+            }
             S::Hentikan => out.push_str("break;\n"),
             S::Lanjut => out.push_str("continue;\n"),
         }
@@ -362,6 +388,16 @@ impl Gen<'_> {
     }
 }
 
+fn ada_coba(b: &[Stmt]) -> bool {
+    b.iter().any(|s| match &s.k {
+        S::Coba(..) => true,
+        S::Jika(_, a, b) => ada_coba(a) || ada_coba(b),
+        S::Cocok(_, l) => l.iter().any(|x| ada_coba(&x.1)),
+        S::UlangKali(_, b) | S::UlangSelama(_, b) => ada_coba(b),
+        _ => false,
+    })
+}
+
 fn urut_bentuk(n: &str, p: &Pemeriksa, sudah: &mut BTreeSet<String>, out: &mut String) {
     if !sudah.insert(n.to_string()) {
         return;
@@ -380,7 +416,7 @@ fn urut_bentuk(n: &str, p: &Pemeriksa, sudah: &mut BTreeSet<String>, out: &mut S
 }
 
 pub fn hasilkan(p: &Program, periksa: &Pemeriksa, web: &[AsetWeb]) -> Result<String, String> {
-    let mut g = Gen { periksa, pakai: BTreeSet::new(), n: 0 };
+    let mut g = Gen { periksa, pakai: BTreeSet::new(), n: 0, volatil: false };
 
     let mut bentuk = String::new();
     let mut nama: Vec<&String> = periksa.bentuk.keys().collect();
@@ -408,6 +444,7 @@ pub fn hasilkan(p: &Program, periksa: &Pemeriksa, web: &[AsetWeb]) -> Result<Str
             let _ = writeln!(globals, "static {} u_{};", tc(tipe), nama);
             // nilai awal aman bila fungsi membaca global sebelum deklarasinya dijalankan
             let nol = g.nol(tipe);
+            let _ = writeln!(utama, "cl_daftar_akar(&u_{n}, sizeof u_{n});", n = nama);
             let _ = writeln!(utama, "u_{} = {};", nama, nol);
         }
     }
@@ -423,6 +460,7 @@ pub fn hasilkan(p: &Program, periksa: &Pemeriksa, web: &[AsetWeb]) -> Result<Str
         let kepala = format!("static {} f_{}({})", tc(&f.hasil), f.nama, if param.is_empty() { "void".into() } else { param.join(", ") });
         let _ = writeln!(proto, "{};", kepala);
         let _ = writeln!(fungsi, "{} {{", kepala);
+        g.volatil = ada_coba(&f.badan);
         g.blok(&f.badan, &mut fungsi);
         if f.hasil != Tipe::Kosong {
             fungsi.push_str("cl_galat(0, \"fungsi tanpa nilai kembali\"); abort();\n");
@@ -430,12 +468,14 @@ pub fn hasilkan(p: &Program, periksa: &Pemeriksa, web: &[AsetWeb]) -> Result<Str
         fungsi.push_str("}\n");
     }
 
+    g.volatil = ada_coba(&p.utama);
     for s in &p.utama {
         g.stmt(s, true, &mut utama);
     }
     if p.fungsi.iter().any(|f| f.nama == "utama") {
         utama.push_str("f_utama();\n");
     }
+    utama.push_str("cl_tunggu_semua();\n");
 
     let mut daftar_web = String::new();
     for (i, a) in web.iter().enumerate() {
@@ -444,7 +484,8 @@ pub fn hasilkan(p: &Program, periksa: &Pemeriksa, web: &[AsetWeb]) -> Result<Str
 
     let (proto_bantu, bantu) = g.bantu();
     Ok(format!(
-        "{RUNTIME}\n{RUNTIME_GAME}\n/* ===== program ===== */\n{bentuk}{proto_bantu}{data}{globals}{proto}{bantu}{fungsi}\
-int main(int argc, char **argv) {{\ncl_argc = argc; cl_argv = argv;\n{daftar_web}{utama}return 0;\n}}\n"
+        "{RUNTIME}\n{RUNTIME_GAME}\n{RUNTIME_APL}\n/* ===== program ===== */\n{bentuk}{proto_bantu}{data}{globals}{proto}{bantu}{fungsi}\
+static void cl_program(void) {{\n{daftar_web}{utama}}}\nstatic void (*volatile cl_program_p)(void) = cl_program;\n\
+int main(int argc, char **argv) {{\nvoid *dasar = 0; cl_dasar = (char *)&dasar;\ncl_argc = argc; cl_argv = argv;\ncl_program_p();\nreturn 0;\n}}\n"
     ))
 }

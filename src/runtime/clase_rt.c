@@ -10,6 +10,7 @@
 #include <math.h>
 #include <time.h>
 #include <signal.h>
+#include <setjmp.h>
 #include <dirent.h>
 #ifdef _WIN32
 #include <winsock2.h>
@@ -29,6 +30,8 @@ typedef SOCKET cl_soket;
 #include <sys/socket.h>
 #include <sys/select.h>
 #include <sys/time.h>
+#include <sys/ioctl.h>
+#include <sys/stat.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <netdb.h>
@@ -44,24 +47,138 @@ typedef struct { int64_t n, kap; size_t uk; char *d; } CDaftar;
 
 static int cl_argc; static char **cl_argv;
 
+/* coba/tangkap */
+static jmp_buf cl_lompat[64]; static int cl_nlompat; static char cl_pesan[512];
+static void cl_galat(int baris, const char *pesan);
+static int cl_coba_masuk(void) {
+    if (cl_nlompat >= 64) { cl_nlompat = 0; cl_galat(0, "coba bersarang terlalu dalam"); }
+    return cl_nlompat++;
+}
 static void cl_galat(int baris, const char *pesan) {
     fflush(stdout);
-    fprintf(stderr, "galat jalan (baris %d): %s\n", baris, pesan);
+    if (cl_nlompat) {
+        snprintf(cl_pesan, sizeof cl_pesan, "%s", pesan);
+        longjmp(cl_lompat[--cl_nlompat], 1);
+    }
+    (void)baris;
+    int warna = isatty(2);
+    fprintf(stderr, "%sgalat jalan (baris %d): %s%s\n", warna ? "\033[31m" : "", baris, pesan, warna ? "\033[0m" : "");
     exit(1);
 }
+/* ---------- pengumpul sampah: tandai-sapu konservatif ----------
+   Akar: tumpukan (stack), register, dan variabel global yang didaftarkan. */
+typedef struct { char *p; size_t n; char tanda; } CBlok;
+typedef struct { const void *p; size_t n; } CAkar;
+static CBlok *cl_blok; static size_t cl_nblok, cl_kblok;
+static CAkar *cl_akar_d; static size_t cl_nakar, cl_kakar;
+static size_t cl_hidup, cl_batas, cl_batas_min;
+static char *cl_dasar; /* dasar tumpukan */
+static size_t *cl_antre, cl_nantre;
+
+static void cl_daftar_akar(const void *p, size_t n) {
+    if (cl_nakar == cl_kakar) {
+        cl_kakar = cl_kakar ? cl_kakar * 2 : 16;
+        cl_akar_d = realloc(cl_akar_d, cl_kakar * sizeof *cl_akar_d);
+        if (!cl_akar_d) cl_galat(0, "memori habis");
+    }
+    cl_akar_d[cl_nakar].p = p;
+    cl_akar_d[cl_nakar++].n = n;
+}
+static int cl_urut_blok(const void *a, const void *b) {
+    uintptr_t x = (uintptr_t)((const CBlok *)a)->p, y = (uintptr_t)((const CBlok *)b)->p;
+    return x < y ? -1 : x > y;
+}
+static void cl_tandai(uintptr_t v) {
+    size_t a = 0, b = cl_nblok;
+    while (a < b) { /* blok terakhir yang awalnya <= v */
+        size_t t = a + (b - a) / 2;
+        if ((uintptr_t)cl_blok[t].p <= v) a = t + 1; else b = t;
+    }
+    if (!a) return;
+    CBlok *k = &cl_blok[a - 1];
+    if (v - (uintptr_t)k->p > k->n || k->tanda) return;
+    k->tanda = 1;
+    cl_antre[cl_nantre++] = a - 1;
+}
+static void cl_pindai(const char *awal, const char *akhir) {
+    awal = (const char *)(((uintptr_t)awal + sizeof(void *) - 1) & ~(uintptr_t)(sizeof(void *) - 1));
+    for (; awal + sizeof(void *) <= akhir; awal += sizeof(void *)) {
+        uintptr_t v;
+        memcpy(&v, awal, sizeof v);
+        cl_tandai(v);
+    }
+}
+static void cl_pindai_tumpukan(void) {
+    volatile char puncak = 0;
+    cl_pindai((const char *)&puncak, cl_dasar);
+}
+static void (*volatile cl_pindai_tumpukan_p)(void) = cl_pindai_tumpukan;
+static void cl_kumpulkan(void) {
+    if (!cl_dasar || !cl_nblok) return;
+    qsort(cl_blok, cl_nblok, sizeof *cl_blok, cl_urut_blok);
+    cl_antre = malloc(cl_nblok * sizeof *cl_antre);
+    if (!cl_antre) return;
+    cl_nantre = 0;
+    jmp_buf r;
+#if defined(__GNUC__) || defined(__clang__)
+    __builtin_unwind_init(); /* paksa register ke tumpukan */
+#endif
+    setjmp(r);
+    cl_pindai_tumpukan_p();
+    for (size_t i = 0; i < cl_nakar; i++) cl_pindai(cl_akar_d[i].p, (const char *)cl_akar_d[i].p + cl_akar_d[i].n);
+    while (cl_nantre) {
+        CBlok *k = &cl_blok[cl_antre[--cl_nantre]];
+        cl_pindai(k->p, k->p + k->n);
+    }
+    free(cl_antre);
+    size_t j = 0;
+    cl_hidup = 0;
+    for (size_t i = 0; i < cl_nblok; i++) {
+        if (cl_blok[i].tanda) {
+            cl_blok[i].tanda = 0;
+            cl_hidup += cl_blok[i].n;
+            cl_blok[j++] = cl_blok[i];
+        } else free(cl_blok[i].p);
+    }
+    cl_nblok = j;
+    cl_batas = cl_hidup * 2 > cl_batas_min ? cl_hidup * 2 : cl_batas_min;
+}
 static void *cl_alok(size_t n) {
-    void *p = calloc(n ? n : 1, 1);
+    if (!cl_batas) {
+        const char *e = getenv("CLASE_GC_KB");
+        cl_batas_min = e ? (size_t)strtoul(e, NULL, 10) * 1024 : (size_t)8 << 20;
+        if (cl_batas_min < 1024) cl_batas_min = 1024;
+        cl_batas = cl_batas_min;
+    }
+    if (cl_hidup >= cl_batas || cl_nblok >= 200000 + cl_batas / 64) cl_kumpulkan();
+    char *p = calloc(n + 1, 1);
+    if (!p) { cl_kumpulkan(); p = calloc(n + 1, 1); }
     if (!p) cl_galat(0, "memori habis");
+    if (cl_nblok == cl_kblok) {
+        cl_kblok = cl_kblok ? cl_kblok * 2 : 256;
+        cl_blok = realloc(cl_blok, cl_kblok * sizeof *cl_blok);
+        if (!cl_blok) cl_galat(0, "memori habis");
+    }
+    cl_blok[cl_nblok].p = p;
+    cl_blok[cl_nblok].n = n;
+    cl_blok[cl_nblok++].tanda = 0;
+    cl_hidup += n;
     return p;
 }
+/* blok lama dibiarkan untuk disapu: mungkin masih dirujuk */
+static void *cl_realok(const void *lama, size_t n_lama, size_t n) {
+    void *p = cl_alok(n);
+    if (n_lama) memcpy(p, lama, n_lama);
+    return p;
+}
+static int64_t cl_memori_terpakai(void) { cl_kumpulkan(); return (int64_t)cl_hidup; }
 
 /* ---------- teks & angka ---------- */
 typedef struct { char *d; size_t n, kap; } CBuf;
 static void cl_buf(CBuf *b, const void *s, size_t n) {
     if (b->n + n + 1 > b->kap) {
         b->kap = (b->n + n + 1) * 2;
-        b->d = realloc(b->d, b->kap);
-        if (!b->d) cl_galat(0, "memori habis");
+        b->d = cl_realok(b->d, b->n, b->kap);
     }
     memcpy(b->d + b->n, s, n);
     b->n += n;
@@ -99,6 +216,30 @@ static CTeks cl_ts_bin(CBiner v) {
     snprintf(s, sizeof s, "<Biner %" PRId64 " byte>", v.n);
     return cl_salin_teks(s, strlen(s));
 }
+/* latar: proses terpisah (memori tidak dibagi); di Windows dijalankan langsung */
+static int cl_latar(void) {
+#ifndef _WIN32
+    fflush(stdout);
+    pid_t p = fork();
+    if (p == 0) { cl_nlompat = 0; return 2; }
+    if (p > 0) return 0;
+#endif
+    return 1;
+}
+static void cl_latar_selesai(int mode) {
+    fflush(stdout);
+#ifndef _WIN32
+    if (mode == 2) _exit(0);
+#else
+    (void)mode;
+#endif
+}
+static void cl_tunggu_semua(void) {
+#ifndef _WIN32
+    while (wait(NULL) > 0) {}
+#endif
+}
+static void cl_lempar(CTeks s) { cl_galat(0, s); }
 static void cl_cetak(CTeks s) { fputs(s, stdout); fputc('\n', stdout); fflush(stdout); }
 static CTeks cl_baca(void) {
     CBuf b = {0};
@@ -146,8 +287,7 @@ static CDaftar *cl_daftar(size_t uk) {
 static void cl_tambah(CDaftar *l, const void *v) {
     if (l->n == l->kap) {
         l->kap = l->kap ? l->kap * 2 : 4;
-        l->d = realloc(l->d, (size_t)l->kap * l->uk);
-        if (!l->d) cl_galat(0, "memori habis");
+        l->d = cl_realok(l->d, (size_t)l->n * l->uk, (size_t)l->kap * l->uk);
     }
     memcpy(l->d + (size_t)l->n++ * l->uk, v, l->uk);
 }
@@ -301,7 +441,6 @@ static CTeks cl_json_ambil(CTeks json, CTeks jalur) {
                 p = cl_j_ws(cl_j_teks(p, &b));
                 if (*p++ != ':') return "";
                 int cocok = b.n == n && !memcmp(b.d, k, n);
-                free(b.d);
                 p = cl_j_ws(p);
                 if (cocok) break;
                 p = cl_j_ws(cl_j_lewati(p));
@@ -452,7 +591,6 @@ static CTeks cl_http(CTeks url, CTeks isi) {
         while ((k = (int)recv(s, t, sizeof t, 0)) > 0) cl_buf(&r, t, (size_t)k);
     }
     CL_TUTUP(s);
-    free(m.d);
     char *badan = strstr(r.d, "\r\n\r\n");
     return badan ? badan + 4 : "";
 }
@@ -466,8 +604,8 @@ static void cl_web_rute(CTeks rute, const void *d, int64_t n, CTeks mime) {
     int i;
     for (i = 0; i < cl_rute_n; i++) if (!strcmp(cl_rute_d[i].rute, rute)) break;
     if (i == cl_rute_n) {
-        cl_rute_d = realloc(cl_rute_d, sizeof(CRute) * (size_t)(cl_rute_n + 1));
-        if (!cl_rute_d) cl_galat(0, "memori habis");
+        if (!cl_rute_d) cl_daftar_akar(&cl_rute_d, sizeof cl_rute_d);
+        cl_rute_d = cl_realok(cl_rute_d, sizeof(CRute) * (size_t)cl_rute_n, sizeof(CRute) * (size_t)(cl_rute_n + 1));
         cl_rute_n++;
     }
     CRute r = { rute, mime, d, n };
@@ -523,13 +661,25 @@ static void cl_web_jalankan(int64_t port) {
     a.sin_port = htons((uint16_t)port);
     a.sin_addr.s_addr = inet_addr(host);
     if (bind(s, (struct sockaddr *)&a, sizeof a) || listen(s, 64)) cl_galat(0, "port tidak bisa dipakai");
+#ifndef _WIN32
+    signal(SIGCHLD, SIG_IGN);
+#endif
     printf("melayani http://%s:%d (Ctrl+C untuk berhenti)\n", host, (int)port);
     fflush(stdout);
     for (;;) {
         cl_soket c = accept(s, NULL, NULL);
         if (c == INVALID_SOCKET) continue;
+#ifndef _WIN32
+        pid_t anak = fork(); /* satu proses per koneksi */
+        if (anak > 0) { close(c); continue; }
+        if (anak == 0) close(s);
         cl_layani_satu(c);
         CL_TUTUP(c);
+        if (anak == 0) _exit(0);
+#else
+        cl_layani_satu(c);
+        CL_TUTUP(c);
+#endif
     }
 }
 static void cl_web_layani(int64_t port, CTeks rute, const void *d, int64_t n, CTeks mime) {

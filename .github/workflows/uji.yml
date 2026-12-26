@@ -1,0 +1,95 @@
+name: Uji Clase
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pasang SDL2 (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
+      - name: Pasang SDL2 (macOS)
+        if: runner.os == 'macOS'
+        run: brew install sdl2
+      - name: Pasang lewat install.sh
+        run: CLASE_SUMBER="$PWD" bash install.sh
+      - name: Uji
+        run: GRAFIS=1 bash uji/uji.sh
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pasang lewat install.ps1
+        shell: pwsh
+        run: |
+          $env:CLASE_SUMBER = "$PWD"
+          ./install.ps1
+      - name: Uji
+        shell: bash
+        env:
+          CC: gcc
+        run: CLASE="$(cygpath -u "$LOCALAPPDATA")/clase/bin/clase.exe" bash uji/uji.sh
+
+  termux:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Uji di Termux (container termux-docker)
+        run: |
+          docker run --rm -v "$PWD:/sumber:ro" termux/termux-docker:aarch64 bash -c '
+            set -e
+            cp -r /sumber "$HOME/clase"
+            cd "$HOME/clase"
+            CLASE_SUMBER="$PWD" bash install.sh
+            pkg install -y curl </dev/null
+            bash uji/uji.sh
+          '
+
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bangun kompiler
+        run: cargo build --release
+      - name: Image FROM scratch dibuat dan dijalankan
+        run: |
+          ./target/release/clase docker contoh
+          docker run -d --name uji -p 8080:8080 clase-contoh
+          for i in $(seq 20); do curl -sf http://127.0.0.1:8080/api/info && break; sleep 1; done
+          curl -sf http://127.0.0.1:8080/ >/dev/null
+
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bangun kompiler
+        run: cargo build --release
+      - name: Buat APK kalkulator dan game
+        run: |
+          ./target/release/clase apk aplikasi/kalkulator --nama Kalkulator </dev/null
+          grep -q onRenderProcessGone aplikasi/kalkulator/apk-clase/src/MainActivity.java
+          ./target/release/clase apk aplikasi/game --nama Bintang </dev/null
+          mkdir hasil
+          cp aplikasi/kalkulator/apk-clase/app.apk hasil/kalkulator.apk
+          cp aplikasi/game/apk-clase/app.apk hasil/bintang.apk
+          ./target/release/clase apk aplikasi/ai --nama AI </dev/null
+          cp aplikasi/ai/apk-clase/app.apk hasil/ai.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-clase
+          path: hasil/*.apk

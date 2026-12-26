@@ -1,4 +1,6 @@
 //! CLI Clase.
+mod alat;
+mod json;
 mod kodegen;
 mod kodegen_web;
 mod lexer;
@@ -20,6 +22,9 @@ const BANTUAN: &str = "pemakaian:
   clase jalan <berkas.cls|folder> [argumen...]
   clase bangun <berkas.cls|folder> [keluaran] [--grafis | --target web]
   clase docker <berkas.cls|folder>
+  clase jaga <folder> [--ram 500] [argumen...]     jalankan, batasi RAM, nyalakan lagi bila mati
+  clase apk <folder> [--nama N] [--ikon i.png] [--arg a]
+  clase terbit <folder> [nama]                     terbitkan web ke GitHub Pages
   clase periksa <berkas.cls|folder>
   clase versi";
 
@@ -44,7 +49,7 @@ fn pindai(dir: &Path, cls: &mut Vec<PathBuf>, web: &mut Vec<PathBuf>, dalam: u32
             continue;
         }
         if jenis.is_dir() {
-            if dalam < 16 && !["target", "node_modules", "dist-web", "docker-clase"].contains(&nama.as_str()) {
+            if dalam < 16 && !["target", "node_modules", "dist-web", "docker-clase", "apk-clase"].contains(&nama.as_str()) {
                 pindai(&p, cls, web, dalam + 1)?;
             }
             continue;
@@ -118,19 +123,24 @@ fn folder_sementara() -> R<PathBuf> {
 }
 
 fn kompilasi(pr: &Proyek, keluaran: &Path, grafis: bool) -> R<()> {
-    let c = kodegen::hasilkan(&pr.program, &pr.periksa, &pr.web)?;
     let cc = cari_cc()?;
+    kompilasi_dengan(pr, keluaran, grafis, &cc, &[])
+}
+
+fn kompilasi_dengan(pr: &Proyek, keluaran: &Path, grafis: bool, cc: &str, tambahan: &[PathBuf]) -> R<()> {
+    let _muat = alat::Muat::mulai("mengompilasi");
+    let c = kodegen::hasilkan(&pr.program, &pr.periksa, &pr.web)?;
     let tmp = folder_sementara()?;
     let sumber = tmp.join("program.c");
     std::fs::write(&sumber, c).map_err(|e| e.to_string())?;
-    let mut p = Command::new(&cc);
+    let mut p = Command::new(cc);
     p.args(["-std=c99", "-Os", "-fwrapv", "-w", "-ffunction-sections", "-fdata-sections"]);
     if cfg!(target_os = "macos") {
         p.arg("-Wl,-dead_strip");
     } else {
         p.args(["-Wl,--gc-sections", "-s"]);
     }
-    p.arg("-o").arg(keluaran).arg(&sumber);
+    p.arg("-o").arg(keluaran).arg(&sumber).args(tambahan);
     if grafis {
         p.arg("-DCLASE_GRAFIS");
         match Command::new("sdl2-config").args(["--cflags", "--libs"]).output() {
@@ -191,7 +201,7 @@ fn bangun_web(pr: &Proyek, keluaran: &Path) -> R<()> {
         tulis(keluaran.join(a.rute.trim_start_matches('/')), &isi)?;
     }
     if !ada_index {
-        let html = "<!doctype html>\n<html lang=\"id\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Clase</title></head>\n<body><script src=\"clase_app.js\"></script></body></html>\n";
+        let html = "<!doctype html>\n<html lang=\"id\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Clase</title></head>\n<body><p id=\"clase-muat\" style=\"text-align:center;font:18px system-ui\">Memuat...</p><script src=\"clase_app.js\"></script></body></html>\n";
         tulis(keluaran.join("index.html"), html.as_bytes())?;
     }
     tulis(keluaran.join("clase_app.js"), js.as_bytes())
@@ -261,12 +271,21 @@ fn cli(a: &[String]) -> R<i32> {
             println!("selesai: {}", keluaran.display());
         }
         Some("docker") => docker(perlu()?)?,
+        Some("jaga") => return alat::jaga(perlu()?, &a[2..]),
+        Some("apk") => alat::apk(perlu()?, &a[2..])?,
+        Some("exe") => alat::exe(perlu()?, &a[2..])?,
+        Some("terbit") => alat::terbit(perlu()?, a.get(2).map(String::as_str))?,
         Some("periksa") => {
             muat_proyek(perlu()?)?;
             println!("tidak ada galat");
         }
         Some("versi" | "--version" | "-v") => println!("clase {}", env!("CARGO_PKG_VERSION")),
-        Some("bantuan" | "--help" | "-h") => println!("{}", BANTUAN),
+        Some("bantuan" | "--help" | "-h") => {
+            println!("{}", BANTUAN);
+            if !alat::di_hp() {
+                println!("  clase exe <folder> [--ikon i.png]                buat .exe Windows");
+            }
+        }
         Some(_) => return Err(BANTUAN.to_string()),
     }
     Ok(0)
@@ -277,7 +296,11 @@ fn main() {
     match cli(&a) {
         Ok(k) => std::process::exit(k),
         Err(e) => {
-            eprintln!("{}", e);
+            if std::io::IsTerminal::is_terminal(&std::io::stderr()) {
+                eprintln!("\x1b[31m{}\x1b[0m", e);
+            } else {
+                eprintln!("{}", e);
+            }
             std::process::exit(1);
         }
     }

@@ -7,8 +7,12 @@ foreach ($a in "cargo", "git") {
 $bangun = Join-Path $env:TEMP ("clase-build-" + [guid]::NewGuid())
 $tujuan = Join-Path $env:LOCALAPPDATA "clase"
 try {
-    git clone --depth 1 https://github.com/bili33bili/clase "$bangun"
-    if ($LASTEXITCODE) { throw "gagal mengunduh" }
+    if ($env:CLASE_SUMBER) {
+        Copy-Item $env:CLASE_SUMBER $bangun -Recurse
+    } else {
+        git clone --depth 1 https://github.com/bili33bili/clase "$bangun"
+        if ($LASTEXITCODE) { throw "gagal mengunduh" }
+    }
     cargo build --release --manifest-path "$bangun\Cargo.toml"
     if ($LASTEXITCODE) { throw "gagal mengompilasi" }
     New-Item -ItemType Directory -Force "$tujuan\bin", "$tujuan\share\clase" | Out-Null

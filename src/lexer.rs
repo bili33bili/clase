@@ -21,9 +21,9 @@ pub struct Token {
     pub baru: bool,
 }
 
-pub const KATA_KUNCI: [&str; 21] = [
+pub const KATA_KUNCI: [&str; 24] = [
     "ruang", "pakai", "aset", "muat_aset", "bentuk", "fungsi", "kembali", "tetap", "ubah", "jika",
-    "lain", "cocok", "ulang", "kali", "selama", "benar", "salah", "dan", "atau", "bukan", "hentikan",
+    "lain", "cocok", "ulang", "kali", "selama", "benar", "salah", "dan", "atau", "bukan", "hentikan", "coba", "tangkap", "latar",
 ];
 
 const SIMBOL: [&str; 24] = [

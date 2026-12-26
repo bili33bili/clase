@@ -13,6 +13,8 @@ pub struct Pemeriksa {
     nomor: u32,
     hasil_fungsi: Option<Tipe>,
     loop_dalam: u32,
+    dalam_coba: u32,
+    ruang: HashMap<String, String>,
     /// REPL boleh mendeklarasikan ulang variabel global
     pub repl: bool,
 }
@@ -50,6 +52,33 @@ fn bawaan(n: &str) -> Option<(Vec<Tipe>, Tipe)> {
         "sentuh_aktif" => (vec![], L),
         "sentuh_x" | "sentuh_y" => (vec![], A),
         "layar_bersih" => (vec![], K),
+        "sinus" | "kosinus" => (vec![D], D),
+        "kamera3d" => (vec![D, D, D, D, D], K),
+        "segitiga3d" => (vec![D, D, D, D, D, D, D, D, D, A], K),
+        "model_obj" => (vec![T, D, D, D, D, D, A], K),
+        "bunyi" => (vec![A, A], K),
+        "putar_wav" => (vec![BIN], K),
+        "memori_terpakai" => (vec![], A),
+        "potong" => (vec![T, A, A], T),
+        "cari" => (vec![T, T], A),
+        "ganti" => (vec![T, T, T], T),
+        "huruf_besar" | "huruf_kecil" | "env" | "ai_tanya" | "json_teks" => (vec![T], T),
+        "pisah" => (vec![T, T], dt()),
+        "pangkat" => (vec![D, D], D),
+        "lantai" | "bulat" => (vec![D], A),
+        "mutlak" => (vec![D], D),
+        "hitung" => (vec![T], D),
+        "waktu_ms" => (vec![], A),
+        "lempar" => (vec![T], K),
+        "tunggu_semua" => (vec![], K),
+        "segitiga3d_tekstur" => (vec![D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, BIN], K),
+        "log_merah" | "log_hijau" | "log_kuning" => (vec![T], K),
+        "judul_aplikasi" | "gaya_css" | "html" | "jalankan_js" => (vec![T], K),
+        "buat_teks" | "buat_input" | "ubah_teks" => (vec![T, T], K),
+        "buat_tombol" => (vec![T, T, A], K),
+        "aplikasi_berjalan" => (vec![], L),
+        "diklik" => (vec![T], L),
+        "isi" => (vec![T], T),
         "gambar_teks" => (vec![A, A, T], K),
         "gambar_kotak" => (vec![A, A, A, A, A], K),
         _ => return None,
@@ -95,6 +124,19 @@ impl Pemeriksa {
             }
             if self.memuat_diri(&b.nama, &b.nama, &mut HashSet::new()) {
                 return Err(b.pos.galat(format!("bentuk '{}' memuat dirinya sendiri (pakai Daftar[{}])", b.nama, b.nama)));
+            }
+        }
+        // nama fungsi yang sama di ruang berbeda diberi awalan ruangnya
+        self.ruang.extend(p.ruang.clone());
+        let ruang_dari = |berkas: &str| p.ruang.get(berkas).cloned().unwrap_or_else(|| "Umum".into());
+        let mut pemilik: HashMap<String, HashSet<String>> = HashMap::new();
+        for f in &p.fungsi {
+            pemilik.entry(f.nama.clone()).or_default().insert(ruang_dari(&f.pos.berkas));
+        }
+        // fungsi pustaka yang sudah diperiksa sebelumnya (REPL) tidak diubah namanya
+        for f in &mut p.fungsi {
+            if f.nama != "utama" && pemilik[&f.nama].len() > 1 {
+                f.nama = format!("{}${}", ruang_dari(&f.pos.berkas), f.nama);
             }
         }
         for f in &p.fungsi {
@@ -265,7 +307,34 @@ impl Pemeriksa {
                 self.harus(c, &L)?;
                 self.badan_loop(b)?;
             }
+            S::Latar(e) => {
+                self.expr(e, None)?;
+                match &e.k {
+                    E::Panggil(n, _) if self.fungsi.contains_key(n) => {}
+                    _ => return Err(pos.galat("'latar' hanya untuk memanggil fungsi buatan sendiri")),
+                }
+            }
+            S::Coba(badan, nama, tangani) => {
+                let loop_lama = std::mem::replace(&mut self.loop_dalam, 0);
+                self.dalam_coba += 1;
+                let r = self.blok(badan);
+                self.dalam_coba -= 1;
+                self.loop_dalam = loop_lama;
+                r?;
+                let asli = nama.clone();
+                if self.cari(&asli).is_some() {
+                    self.nomor += 1;
+                    *nama = format!("{}${}", asli, self.nomor);
+                }
+                self.cakupan.push(HashMap::from([(asli, (T, false, nama.clone()))]));
+                let r = self.blok(tangani);
+                self.cakupan.pop();
+                r?;
+            }
             S::Kembali(v) => {
+                if self.dalam_coba > 0 {
+                    return Err(pos.galat("'kembali' tidak boleh di dalam blok coba"));
+                }
                 let h = self.hasil_fungsi.clone().ok_or_else(|| pos.galat("'kembali' hanya di dalam fungsi"))?;
                 match v {
                     Some(e) if h != K => self.harus(e, &h)?,
@@ -358,6 +427,29 @@ impl Pemeriksa {
                     .ok_or_else(|| pos.galat(format!("{} tidak punya bidang '{}'", t, n)))?
             }
             E::Panggil(n, arg) => {
+                if let Some((a, b)) = n.clone().split_once('.') {
+                    if self.cari(a).is_some() {
+                        arg.insert(0, Expr { k: E::Nama(a.to_string()), pos: pos.clone(), tipe: K });
+                        *n = b.to_string();
+                    } else if self.fungsi.contains_key(&format!("{}${}", a, b)) {
+                        *n = format!("{}${}", a, b);
+                    } else if self.fungsi.contains_key(b) && self.ruang.values().any(|r| r == a) {
+                        *n = b.to_string();
+                    } else {
+                        return Err(pos.galat(format!("'{}' bukan variabel atau ruang yang punya '{}'", a, b)));
+                    }
+                }
+                // di dalam suatu ruang, fungsi ruang itu didahulukan
+                let ruang = self.ruang.get(&*pos.berkas).cloned().unwrap_or_else(|| "Umum".into());
+                let sendiri = format!("{}${}", ruang, n);
+                if self.fungsi.contains_key(&sendiri) {
+                    *n = sendiri;
+                } else if !self.fungsi.contains_key(n.as_str()) {
+                    let akhiran = format!("${}", n);
+                    if self.fungsi.keys().any(|k| k.ends_with(&akhiran)) {
+                        return Err(pos.galat(format!("'{}' ada di beberapa ruang; tulis NamaRuang.{}(...)", n, n)));
+                    }
+                }
                 let n = n.clone();
                 self.panggil(&n, arg, &pos)?
             }
@@ -440,7 +532,7 @@ impl Pemeriksa {
 fn ada_hentikan(b: &[Stmt]) -> bool {
     b.iter().any(|s| match &s.k {
         S::Hentikan => true,
-        S::Jika(_, a, b) => ada_hentikan(a) || ada_hentikan(b),
+        S::Jika(_, a, b) | S::Coba(a, _, b) => ada_hentikan(a) || ada_hentikan(b),
         S::Cocok(_, l) => l.iter().any(|x| ada_hentikan(&x.1)),
         _ => false,
     })

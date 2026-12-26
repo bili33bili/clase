@@ -83,6 +83,19 @@ fn shell(c: &str) -> Command {
     p
 }
 
+/// REPL memakai program `curl` untuk HTTP.
+fn http(url: &str, isi: Option<&str>) -> String {
+    if !url.starts_with("http://") && !url.starts_with("https://") {
+        return String::new();
+    }
+    let mut p = Command::new("curl");
+    p.args(["-sSL", "--max-time", "30"]);
+    if let Some(i) = isi {
+        p.args(["-H", "Content-Type: application/json", "--data-raw", i]);
+    }
+    p.arg("--").arg(url).output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default()
+}
+
 impl Mesin {
     fn slot(&mut self, n: &str) -> Option<&mut Nilai> {
         for c in self.lokal.iter_mut().rev() {
@@ -246,6 +259,44 @@ impl Mesin {
                 N::Teks(t.trim_end_matches(&['\r', '\n'][..]).into())
             }
             ("argumen", _) => N::Teks(String::new()),
+            ("potong", _) => {
+                let (m, n) = match (&a[1], &a[2]) {
+                    (N::Angka(m), N::Angka(n)) => ((*m).max(0) as usize, (*n).max(0) as usize),
+                    _ => (0, 0),
+                };
+                N::Teks(s(0).chars().skip(m).take(n).collect())
+            }
+            ("cari", _) => N::Angka(s(0).find(&s(1)).map_or(-1, |i| s(0)[..i].chars().count() as i64)),
+            ("ganti", _) => N::Teks(if s(1).is_empty() { s(0) } else { s(0).replace(&s(1), &s(2)) }),
+            ("huruf_besar", _) => N::Teks(s(0).to_ascii_uppercase()),
+            ("huruf_kecil", _) => N::Teks(s(0).to_ascii_lowercase()),
+            ("pisah", _) => N::Daftar(if s(1).is_empty() { vec![N::Teks(s(0))] } else { s(0).split(&s(1)).map(|x| N::Teks(x.into())).collect() }),
+            ("env", _) => N::Teks(std::env::var(s(0)).unwrap_or_default()),
+            ("pangkat", Some(N::Desimal(x))) => N::Desimal(match a[1] {
+                N::Desimal(y) => x.powf(y),
+                _ => 0.0,
+            }),
+            ("lantai", Some(N::Desimal(d))) => N::Angka(d.floor() as i64),
+            ("bulat", Some(N::Desimal(d))) => N::Angka(d.round() as i64),
+            ("mutlak", Some(N::Desimal(d))) => N::Desimal(d.abs()),
+            ("hitung", _) => N::Desimal(crate::json::hitung(&s(0))),
+            ("waktu_ms", _) => N::Angka(std::time::UNIX_EPOCH.elapsed().map_or(0, |d| d.as_millis() as i64)),
+            ("log_merah" | "log_hijau" | "log_kuning", _) => {
+                let w = match n {
+                    "log_merah" => 31,
+                    "log_hijau" => 32,
+                    _ => 33,
+                };
+                println!("\x1b[{}m{}\x1b[0m", w, s(0));
+                N::Kosong
+            }
+            ("tunggu_semua", _) => N::Kosong,
+            ("lempar", _) => return Err(s(0)),
+            ("sinus", Some(N::Desimal(d))) => N::Desimal(d.sin()),
+            ("kosinus", Some(N::Desimal(d))) => N::Desimal(d.cos()),
+            ("json_ambil", _) => N::Teks(crate::json::ambil(&s(0), &s(1))),
+            ("http_ambil", _) => N::Teks(http(&s(0), None)),
+            ("http_kirim", _) => N::Teks(http(&s(0), Some(&s(1)))),
             ("jeda", Some(N::Angka(ms))) => {
                 std::thread::sleep(std::time::Duration::from_millis((*ms).max(0) as u64));
                 N::Kosong
@@ -340,6 +391,29 @@ impl Mesin {
                     None => N::Kosong,
                 };
                 return Ok(Alur::Kembali(v));
+            }
+            // di REPL dijalankan langsung
+            S::Latar(e) => {
+                self.nilai(e)?;
+            }
+            S::Coba(badan, nama, tangani) => {
+                let (tingkat, dalam) = (self.lokal.len(), self.dalam);
+                match self.blok(badan) {
+                    Ok(a) => return Ok(a),
+                    Err(pesan) => {
+                        self.lokal.truncate(tingkat);
+                        self.dalam = dalam;
+                        // buang awalan "berkas:baris: " agar sama dengan program terkompilasi
+                        let pesan = match pesan.split_once(": ") {
+                            Some((awal, sisa)) if awal.rsplit(':').next().map_or(false, |n| n.parse::<u32>().is_ok()) => sisa.to_string(),
+                            _ => pesan,
+                        };
+                        self.lokal.push(HashMap::from([(nama.clone(), N::Teks(pesan))]));
+                        let r = self.blok(tangani);
+                        self.lokal.pop();
+                        return r;
+                    }
+                }
             }
             S::Hentikan => return Ok(Alur::Henti),
             S::Lanjut => return Ok(Alur::Lanjut),
@@ -453,7 +527,11 @@ fn putaran() -> R<()> {
             continue;
         }
         if let Err(e) = evaluasi(&sumber, &mut periksa, &mut mesin) {
-            println!("galat: {}", e);
+            if std::io::IsTerminal::is_terminal(&std::io::stdout()) {
+                println!("\x1b[31mgalat: {}\x1b[0m", e);
+            } else {
+                println!("galat: {}", e);
+            }
         }
         sumber.clear();
     }

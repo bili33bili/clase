@@ -110,10 +110,10 @@ impl Js<'_> {
                     "cetak" => format!("cl.cetak({})", self.ke_teks(&arg[0])),
                     "teks" => self.ke_teks(&arg[0]),
                     "tambah" => format!("{}.push({})", v[0], self.nilai(&arg[1])),
-                    "perintah_sistem" | "perintah_keluaran" | "baca_berkas" | "tulis_berkas" | "hapus_berkas" | "daftar_berkas" | "baca_biner" | "tulis_biner" => {
+                    "daftar_berkas" | "baca_biner" | "tulis_biner" => {
                         format!("(()=>{{throw new Error(\"{} tidak tersedia di browser\")}})()", n)
                     }
-                    "game_berjalan" | "jeda" | "http_ambil" | "http_kirim" => format!("(await cl.{}({}))", n, v.join(", ")),
+                    "game_berjalan" | "aplikasi_berjalan" | "tunggu_semua" | "jeda" | "http_ambil" | "http_kirim" => format!("(await cl.{}({}))", n, v.join(", ")),
                     _ => format!("cl.{}({})", n, v.join(", ")),
                 }
             }
@@ -176,6 +176,19 @@ impl Js<'_> {
             S::Kembali(v) => {
                 let _ = writeln!(out, "return {};", v.as_ref().map_or(String::new(), |e| self.nilai(e)));
             }
+            S::Latar(e) => {
+                if let E::Panggil(n, arg) = &e.k {
+                    let v: Vec<String> = arg.iter().map(|a| self.nilai(a)).collect();
+                    let _ = writeln!(out, "cl.latar_d.push(f_{}({}).catch((g) => cl.log_merah(\"galat: \" + g.message)));", n, v.join(", "));
+                }
+            }
+            S::Coba(badan, nama, tangani) => {
+                out.push_str("try {\n");
+                self.blok(badan, out, n);
+                let _ = writeln!(out, "}} catch (galat) {{\nlet u_{} = galat.message;", nama);
+                self.blok(tangani, out, n);
+                out.push_str("}\n");
+            }
             S::Hentikan => out.push_str("break;\n"),
             S::Lanjut => out.push_str("continue;\n"),
         }
@@ -202,7 +215,7 @@ pub fn hasilkan(p: &Program, periksa: &Pemeriksa) -> Result<String, String> {
         js.blok(&f.badan, &mut o, &mut n);
         o.push_str("}\n");
     }
-    o.push_str("(async () => {\n");
+    o.push_str("(async () => {\ndocument.getElementById(\"clase-muat\")?.remove();\n");
     for s in &p.utama {
         js.stmt(s, true, &mut o, &mut n);
     }

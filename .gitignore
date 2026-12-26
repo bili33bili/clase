@@ -1,3 +1,6 @@
 /target
 /dist-web
 docker-clase/
+apk-clase/
+_buatan.cls
+*.exe

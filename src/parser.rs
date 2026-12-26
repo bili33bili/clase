@@ -77,6 +77,8 @@ pub enum S {
     UlangKali(Expr, Vec<Stmt>),
     UlangSelama(Expr, Vec<Stmt>),
     Kembali(Option<Expr>),
+    Coba(Vec<Stmt>, String, Vec<Stmt>),
+    Latar(Expr),
     Hentikan,
     Lanjut,
 }
@@ -110,6 +112,8 @@ pub struct Program {
     pub fungsi: Vec<Fungsi>,
     pub aset: Vec<Aset>,
     pub utama: Vec<Stmt>,
+    /// berkas -> nama ruang
+    pub ruang: std::collections::HashMap<String, String>,
 }
 
 struct Parser {
@@ -275,7 +279,19 @@ impl Parser {
                 e = Self::baru_expr(E::Indeks(Box::new(e), Box::new(i)), pos);
             } else if self.sim(".") {
                 let n = self.nama()?;
-                e = Self::baru_expr(E::Bidang(Box::new(e), n), pos);
+                if !self.lihat().baru && self.sim("(") {
+                    // method x.f(a) = f(x, a); `Ruang.f(a)` diputuskan oleh pemeriksa
+                    let mut arg = self.daftar_expr(")")?;
+                    e = match e.k {
+                        E::Nama(a) => Self::baru_expr(E::Panggil(format!("{}.{}", a, n), arg), pos),
+                        _ => {
+                            arg.insert(0, e);
+                            Self::baru_expr(E::Panggil(n, arg), pos)
+                        }
+                    };
+                } else {
+                    e = Self::baru_expr(E::Bidang(Box::new(e), n), pos);
+                }
             } else {
                 return Ok(e);
             }
@@ -385,6 +401,15 @@ impl Parser {
             } else {
                 S::Kembali(Some(self.expr()?))
             }
+        } else if self.kunci("latar") {
+            S::Latar(self.expr()?)
+        } else if self.kunci("coba") {
+            let badan = self.blok()?;
+            if !self.kunci("tangkap") {
+                return self.galat("diharapkan 'tangkap nama [ ... ]' setelah coba");
+            }
+            let nama = self.nama()?;
+            S::Coba(badan, nama, self.blok()?)
         } else if self.kunci("hentikan") {
             S::Hentikan
         } else if self.kunci("lanjut") {
@@ -420,7 +445,8 @@ pub fn urai(sumber: &str, berkas: &str, dasar: &Path, p: &mut Program) -> R<Vec<
     while s.lihat().t != Tok::Akhir {
         let pos = s.pos();
         if s.kunci("ruang") {
-            s.nama()?; // label ruang nama
+            let n = s.nama()?;
+            p.ruang.insert(berkas.to_string(), n);
         } else if s.kunci("pakai") {
             pakai.push((s.teks()?, pos));
         } else if s.kunci("aset") {
@@ -508,5 +534,6 @@ pub fn muat(jalur: &Path, p: &mut Program, sudah: &mut HashSet<PathBuf>) -> R<()
     p.fungsi.append(&mut ini.fungsi);
     p.aset.append(&mut ini.aset);
     p.utama.append(&mut ini.utama);
+    p.ruang.extend(ini.ruang.drain());
     Ok(())
 }
